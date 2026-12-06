@@ -52,7 +52,36 @@ export function createReplayAlbum(style,timeline) {
     return (topEl?.getBoundingClientRect().bottom ?? 0)+8;
   };
   function position(ship,labels,visit,edge,subAnchor=null) {
-    const w=innerWidth, padding=8, gap=14, limit=timeline.offsetTop-35;
+    const w=innerWidth, ceiling=readingTop();
+    if(activeSub && !playback){
+      const padX=Math.min(20,Math.max(10,Math.round(w*0.03)));
+      const bottom=innerHeight-Math.max(14,Math.round(innerHeight*0.02));
+      const width=Math.min(860,Math.max(260,w-padX*2));
+      const maxHeight=Math.max(240,bottom-ceiling);
+      panel.style.visibility='';
+      if(panel.style.width!==width+'px')panel.style.width=width+'px';
+      if(panel.style.maxHeight!==maxHeight+'px')panel.style.maxHeight=maxHeight+'px';
+      const height=Math.min(panel.offsetHeight,maxHeight);
+      const left=Math.round((w-width)/2);
+      const top=Math.round(ceiling+Math.max(0,(bottom-ceiling-height)*0.35));
+      const ax=subAnchor?.x ?? w/2, ay=subAnchor?.y ?? (top+height/2);
+      const ox=clamp(ax-left,24,width-24), oy=clamp(ay-top,24,height-24);
+      const key=['sub-sheet',left,top,width,height,Math.round(ox),Math.round(oy)].join('/');
+      if(key===layoutKey)return;
+      layoutKey=key;
+      Object.assign(panel.style,{left:left+'px',top:top+'px'});
+      panel.style.setProperty('--label-x',(ax-left-ox)+'px');
+      panel.style.setProperty('--label-y',(ay-top-oy)+'px');
+      panel.style.setProperty('--label-w',Math.min(1,44/Math.max(1,width)));
+      panel.style.setProperty('--label-h',Math.min(1,44/Math.max(1,height)));
+      panel.style.transformOrigin=ox+'px '+oy+'px';
+      paper.setAttribute('d',`M16 2 Q${width*.78} 1 ${width-14} 2 Q${width-2} 1 ${width-2} 14
+        Q${width} ${height*.8} ${width-3} ${height-12} Q${width-4} ${height-2} ${width-15} ${height-2}
+        Q${width*.27} ${height} 13 ${height-3} Q2 ${height-3} 2 ${height-15}
+        Q1 ${height*.2} 2 13 Q2 3 16 2Z`);
+      return;
+    }
+    const padding=8, gap=14, limit=timeline.offsetTop-35;
     const visible=labels.filter(label=>label.r>0 && label.l<w && label.b>0 && label.t<limit);
     const label=subAnchor ? null : (visible.find(label=>label.id===visit.placeId)
       ?? visible.find(label=>visit.focusedPlaces.includes(label.id)));
@@ -63,7 +92,6 @@ export function createReplayAlbum(style,timeline) {
     const r=subAnchor ? x+subAnchor.w/2 : Math.max(label?.r ?? x,ship ? ship.x+97*ship.pixel : x);
     const t=subAnchor ? y-subAnchor.h/2 : Math.min(label?.t ?? y,ship ? ship.dockY-99*ship.pixel-5 : y);
     const b=subAnchor ? y+subAnchor.h/2 : Math.max(label?.b ?? y,ship ? ship.dockY+12*ship.pixel+5 : y);
-    const ceiling=readingTop();
     const right=w-padding;
     // The camera chooses once from the incoming label position. For sub-places, pick the largest open side.
     const regions={
@@ -194,6 +222,7 @@ export function createReplayAlbum(style,timeline) {
 
     panel.setAttribute('aria-label',displayName+'旅行回忆');
     panel.toggleAttribute('data-playback',playback);
+    panel.toggleAttribute('data-subplace',Boolean(subPlace && !playback));
     if(!panel.open)panel.show();
     refit();
     wall.opened(key,{playback,manifest:playback ? manifest : undefined});
