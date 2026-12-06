@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fffefa">
+  <title>旅行地图</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./home.css">
+</head>
+<body>
+  <main aria-label="旅行地图">
+    <div id="globe"></div>
+    <button id="map-export" type="button">保存地图</button>
+    <output id="export-notice" role="status"></output>
+    <nav id="timeline" aria-label="按月份看旅行">
+      <select id="travel-year" aria-label="选择旅行年份"></select>
+      <svg class="track" viewBox="0 0 700 10" preserveAspectRatio="none" aria-hidden="true">
+        <defs><path id="pencil-line" d="M0 5 Q43 3 81 5 T173 4 Q224 6 269 4.6 T361 5 Q406 3.8 451 5 T538 4.5 Q581 5.8 632 4.4 T700 5"/></defs>
+        <use href="#pencil-line" class="track-base"/>
+        <use href="#pencil-line" class="track-done"/>
+      </svg>
+      <button id="exit-replay" type="button" hidden>结束回放</button>
+      <button id="play" type="button" aria-label="播放旅行" aria-pressed="false">
+        <svg viewBox="0 0 26 26" aria-hidden="true">
+          <path class="play-ring" d="M15.6 2.9C9.9 1.2 3.8 5.2 2.8 11.3 1.5 17.2 5.7 22.8 11.6 23.3 17.4 24.2 22.9 20.2 23.3 14.1 24 8.5 20.5 3.7 15 3.1"/>
+          <path class="triangle" d="M10.2 7.9Q14 10 18.2 12.7L10 18Q10.5 13.4 10.2 7.9Z"/>
+          <path class="pause" d="M10.1 8.2Q10.4 12.6 9.9 17.7M15.9 8.5L15.6 17.4"/>
+        </svg>
+      </button>
+    </nav>
+    <p id="status" aria-live="polite">正在加载地图</p>
+  </main>
+  <script type="module" src="./preview.js"></script>
+</body>
+</html>

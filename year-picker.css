@@ -1,0 +1,65 @@
+.year-picker {
+  position: absolute;
+  z-index: 2;
+  left: var(--first-stop);
+  bottom: -6px;
+  transform: translateX(-50%);
+  color: #34342c;
+  font-variant-numeric: tabular-nums;
+}
+.year-trigger {
+  height: 24px;
+  min-width: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: clamp(10px, 2.8vw, 12px);
+  letter-spacing: .035em;
+}
+.year-picker svg { pointer-events: none }
+.year-trigger svg, .year-menu button svg {
+  width: 9px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.year-trigger[aria-expanded=true] svg { transform: rotate(180deg) }
+.year-menu {
+  position: absolute;
+  bottom: calc(100% + 1px);
+  left: 2px;
+  width: 84px;
+  padding: 5px 7px 15px;
+  isolation: isolate;
+  transform-origin: 22% 97%;
+  transform: scale(1);
+  transition: opacity 120ms, transform 200ms cubic-bezier(.2,1.45,.35,1), visibility 0s;
+}
+.year-menu[inert] {
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(4px) scale(.90);
+  transition: opacity 100ms, transform 130ms ease-in, visibility 0s 130ms;
+}
+.year-paper { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1 }
+.year-paper path { fill: var(--map-paper); stroke: #292820; stroke-width: 1.35; stroke-linejoin: round; vector-effect: non-scaling-stroke }
+.year-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 34px;
+  padding: 0 8px;
+  border-radius: 7px 10px 6px 9px;
+  font-size: 13px;
+}
+.year-menu button:hover, .year-menu button:focus-visible { background: #f3f1e8; outline: none }
+.year-menu button svg { width: 12px; visibility: hidden }
+.year-menu [aria-checked=true] svg { visibility: visible }
+@media (prefers-reduced-motion: reduce) {
+  .year-menu, .year-menu[inert] { transition: none }
+}

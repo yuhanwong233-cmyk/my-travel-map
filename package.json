@@ -1,0 +1,21 @@
+{
+  "name": "travel-map",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 4175",
+    "build": "vite build --base ./",
+    "preview": "vite preview --host 127.0.0.1 --port 4176",
+    "check": "node scripts/check-data.mjs",
+    "deploy": "node scripts/deploy-pages.mjs"
+  },
+  "dependencies": {
+    "d3-geo": "3.1.1",
+    "justified-layout": "4.1.0"
+  },
+  "devDependencies": {
+    "sharp": "0.35.5",
+    "vite": "8.3.8"
+  }
+}

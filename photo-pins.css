@@ -1,0 +1,148 @@
+.journal-ui :is(.photo-pin button,.pin-popup button):focus-visible {
+  outline:1.5px solid #74673a;outline-offset:1px;border-radius:5px;
+}
+.pinned-photo { container-type:inline-size }
+.photo-pin { position:absolute;width:0;height:0;z-index:2;pointer-events:none;--flip-x:-1;--flip-y:-1 }
+.photo-pin[data-left] { --flip-x:1 }
+.photo-pin[data-down] { --flip-y:1 }
+.photo-pin > button {
+  position:absolute;left:-4px;bottom:-2px;width:min(106px,var(--pin-room));height:36px;display:flex;align-items:center;gap:3px;
+  border:0;background:transparent;padding:6px 6px 0;pointer-events:auto;touch-action:none;
+  user-select:none;-webkit-user-select:none;cursor:grab;
+}
+.photo-pin[data-left] > button { left:auto;right:-4px }
+.photo-pin[data-down] > button { bottom:auto;top:-2px;padding:0 6px 6px }
+.photo-pin svg {
+  position:absolute;inset:0;width:100%;height:100%;fill:var(--map-paper);
+  stroke:var(--ink);stroke-width:calc(2px * var(--journal-ink-scale));stroke-linejoin:round;
+  transform:scale(var(--flip-x),var(--flip-y));pointer-events:none;
+}
+.bp-photos[data-wall-layout] .photo-pin :is(img.friend-avatar,.friend-initial) {
+  position:relative;width:18px;height:18px;object-fit:contain;
+  pointer-events:none;font-size:11px;
+}
+.pin-excerpt { position:relative;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  color:var(--ink);font:400 11px/16px "Helvetica Neue","PingFang SC",sans-serif }
+.photo-pin.dragging { z-index:4 }
+.photo-pin.dragging button { cursor:grabbing }
+.journal-ui [data-commenting] figure.pinned-photo:nth-child(n):hover,
+.journal-ui figure.pinned-photo:nth-child(n):has(.photo-pin:hover,.dragging):hover { transform:none }
+.pin-popup {
+  position:absolute;z-index:5;box-sizing:border-box;width:min(205px,calc(100% - 6px));
+  max-height:calc(100% - 6px);isolation:isolate;
+  padding:7px 11px 10px;
+  background:transparent;color:var(--ink);
+  font:300 14px/1.5 "Helvetica Neue","PingFang SC",sans-serif;
+}
+.photo-pin button[aria-expanded=true] { opacity:0;pointer-events:none }
+.pin-shell { position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:-1;pointer-events:none }
+.pin-shell path { fill:var(--map-paper);stroke:var(--ink);stroke-width:calc(2px * var(--journal-ink-scale));stroke-linejoin:round }
+.pin-pop-head { display:flex;gap:4px;align-items:center }
+.pin-pop-head :is(.friend-avatar,.friend-initial) { width:24px;height:24px;object-fit:contain }
+.pin-pop-head button { min-width:30px;min-height:32px;padding:0 4px;color:inherit;font:inherit }
+ .pin-actions { display:flex;align-self:flex-start;align-items:center;gap:1px;margin-left:auto }
+.pin-actions button { display:grid;place-items:center;min-width:32px;height:32px;padding:3px }
+.pin-actions svg,.pin-picker summary svg { width:24px;height:24px;fill:none;stroke:var(--ink);
+  stroke-width:calc(1.8 * var(--journal-ink-scale));stroke-linecap:round;stroke-linejoin:round }
+.pin-popup textarea { display:block;width:100%;min-height:48px;box-sizing:border-box;resize:none;padding:5px 2px;
+  font:inherit;font-size:16px;color:inherit;border:0;background:transparent;outline:none }
+.pin-popup textarea::placeholder { color:var(--muted);font-size:13px }
+.pin-popup textarea:focus-visible { outline:none }
+.pin-popup p { max-height:min(160px,18dvh);overflow:auto;overscroll-behavior:contain;margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere }
+.pin-popup output { display:block;color:#864a35;font-size:12px }
+
+.journal-ui .journal-sheet input[name=nickname]:focus-visible {
+  outline:none;background:var(--wash);caret-color:var(--ink);
+}
+
+.journal-ui .travel-wall-tools > .pin-mode-hint {
+  position:absolute;top:100%;left:50%;translate:-50% 0;z-index:1;
+  visibility:hidden;pointer-events:none;background:var(--map-paper);
+  color:var(--ink);font-size:12px;line-height:16px;padding:0 7px;white-space:nowrap;
+  border:4px solid transparent;border-image:var(--doodle-button);border-image-width:calc(4px * var(--journal-ink-scale));
+}
+.journal-ui .travel-wall-tools > .pin-mode-hint[data-visible] { visibility:visible }
+
+.pin-picker { flex:1;min-width:0;position:relative;z-index:1 }
+.pin-picker summary { list-style:none;cursor:pointer;display:flex;align-items:center;gap:5px;
+  width:fit-content;max-width:100%;min-height:32px;font-size:13px;overflow-wrap:anywhere }
+.pin-picker summary::-webkit-details-marker {display:none}
+.pin-picker summary svg {width:14px;height:14px;flex:none}
+.pin-picker[open] summary svg {transform:scaleY(-1)}
+.pin-people {position:absolute;inset:100% 0 auto;z-index:1;box-sizing:border-box;max-height:min(110px,var(--menu-room,110px));overflow:auto;overscroll-behavior:contain;background:var(--map-paper);
+  border:5px solid transparent;border-image:var(--doodle-button);border-image-width:calc(5px * var(--journal-ink-scale))}
+.pin-picker[data-up] .pin-people {inset:auto 0 100%}
+.pin-people button {display:flex;align-items:center;gap:5px;padding:2px 5px;width:100%;font-size:13px;overflow-wrap:anywhere}
+.pin-people button[aria-pressed=true] {background:var(--wash);text-decoration:underline;text-underline-offset:3px}
+.journal-ui :is(button,summary):focus {outline:none;box-shadow:none}
+.journal-ui :is(button,summary):focus-visible {outline:1px dashed var(--ink);outline-offset:1px}
+.journal-ui[data-pointer] :is(button,summary):focus {outline:none}
+.journal-ui .journal-sheet .journal-file:focus-within .journal-file-face {outline:none}
+.journal-ui .journal-sheet .journal-file:has(input:focus-visible) .journal-file-face {outline:1px dashed var(--ink)}
+@media(prefers-reduced-motion:no-preference){
+  .journal-ui :is(button,summary):active {scale:.94}
+  .pin-popup {opacity:1;scale:1}
+  @starting-style { .pin-popup:not([hidden]) {opacity:0;scale:.88} }
+  .pin-mode-hint[data-visible] {animation:pin-hint-bob 1.6s ease-in-out infinite}
+  @keyframes pin-hint-bob {
+    0%,100% {transform:translateY(0)}
+    50% {transform:translateY(-5px)}
+  }
+  .pin-picker[open] .pin-people {transform-origin:top left;animation:pin-menu-in 200ms cubic-bezier(.22,1.45,.4,1)}
+  @keyframes pin-menu-in {from {opacity:0;transform:scale(.95)}}
+  .journal-ui .journal-sheet {transform:translateY(5px) scale(.92);
+    transition:transform 165ms cubic-bezier(.6,-.45,.8,.6),opacity 155ms ease,display 165ms allow-discrete,overlay 165ms allow-discrete}
+  .journal-ui .journal-sheet[open] {transform:none;
+    transition:transform 270ms cubic-bezier(.22,1.5,.4,1),opacity 140ms ease,display 270ms allow-discrete,overlay 270ms allow-discrete}
+  @starting-style { .journal-ui .journal-sheet[open] {transform:translateY(6px) scale(.91);opacity:0} }
+}
+.journal-photo-viewport > .bp-photos[data-wall-layout] {margin-block:5px 21px}
+
+/* The photo stays in the collage while its notes tuck back toward their anchors. */
+.photo-pin { transform-origin:0 0 }
+.photo-pin[data-scroll-hidden],.pin-popup[data-scroll-hidden] {
+  opacity:0;visibility:hidden;pointer-events:none;interactivity:inert;
+}
+@media(prefers-reduced-motion:no-preference){
+  .photo-pin,.pin-popup {
+    transition:scale 240ms cubic-bezier(.2,1.65,.4,1),opacity 130ms ease,visibility 0s;
+  }
+  [data-notes-pending] .photo-pin {
+    visibility:hidden;opacity:0;scale:.82;interactivity:inert;transition:none;
+  }
+  .photo-pin[data-scroll-hidden],.pin-popup[data-scroll-hidden] {
+    scale:.82;
+    transition:scale 165ms cubic-bezier(.55,-.48,.79,.52),opacity 145ms ease-in,visibility 0s 165ms;
+  }
+}
+@supports selector(details::details-content) {
+  .pin-picker::details-content {position:absolute;inset:100% 0 auto;z-index:1}
+  .pin-picker[data-up]::details-content {inset:auto 0 100%}
+  .pin-picker .pin-people {position:static}
+
+  @media(prefers-reduced-motion:no-preference) {
+    .pin-picker::details-content {
+      transform-origin:top left;scale:.94;opacity:0;
+      transition:scale 145ms cubic-bezier(.5,-.4,.8,.5),opacity 115ms ease,content-visibility 145ms allow-discrete;
+    }
+    .pin-picker[open]::details-content {
+      scale:1;opacity:1;transition:scale 210ms cubic-bezier(.2,1.5,.42,1),opacity 125ms ease,content-visibility 210ms allow-discrete;
+    }
+    .pin-picker[open] .pin-people {animation:none}
+  }
+}
+.journal-friends {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;max-height:24dvh;overflow:auto}
+.journal-friends:empty {display:none}
+.friend-form-title {margin:0 0 -8px;color:var(--ink);font-size:15px;line-height:20px;font-weight:500}
+.journal-friends > div {display:flex;align-items:center;gap:4px;min-width:0;color:var(--ink);font-size:13px}
+.journal-friends .friend-avatar,.journal-friends .friend-initial {width:27px;height:27px;object-fit:contain}
+.journal-friends span:not(.friend-initial) {min-width:0;overflow-wrap:anywhere}
+.journal-friends button {margin-left:auto;flex:none;display:grid;place-items:center;width:34px;height:36px}
+.journal-friends button svg {width:25px;height:25px;fill:none;stroke:var(--ink);stroke-width:calc(1.8 * var(--journal-ink-scale));stroke-linecap:round;stroke-linejoin:round}
+
+.reorderable figure > img {user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
+.reorderable figure.photo-lifted > img {opacity:.42}
+.reorderable figure.photo-drop::after {content:"";position:absolute;inset:2px;pointer-events:none;
+  border:2px dashed var(--ink);border-radius:4px 7px 3px 6px;background:#fffefa38}
+.photo-lift-preview {position:fixed;z-index:8;pointer-events:none;aspect-ratio:1;height:auto;object-fit:cover;
+  transform:translate(-50%,-75%) rotate(-3deg);border:2px solid var(--map-paper);box-shadow:0 4px 12px #39352845}

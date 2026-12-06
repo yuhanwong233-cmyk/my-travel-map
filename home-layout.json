@@ -1,0 +1,45 @@
+{
+  "version": 2,
+  "stickerLongEdge": 41.8,
+  "wishStyle": {
+    "sizePercent": 111,
+    "opacityPercent": 47,
+    "itemSizes": {
+      "komodo/komodo": 131,
+      "agra/agra": 130,
+      "cappadocia/cappadocia": 136,
+      "wadi-rum/wadi-rum": 127,
+      "samarkand/samarkand": 119,
+      "gobi/gobi": 134,
+      "santorini/santorini": 119,
+      "giza/giza": 135,
+      "djenne/djenne": 144,
+      "lalibela/lalibela": 122,
+      "serengeti/serengeti": 113,
+      "amboseli/amboseli": 109,
+      "zanzibar/zanzibar": 122,
+      "morondava/morondava": 110,
+      "namib/namib": 122,
+      "cape-town/cape-town": 141,
+      "victoria/victoria": 112,
+      "praslin/praslin": 79,
+      "alaska/alaska": 123,
+      "banff/banff": 135,
+      "ilulissat/ilulissat": 118,
+      "chichen-itza/chichen-itza": 113,
+      "havana/havana": 115,
+      "uyuni/uyuni": 122,
+      "sydney/sydney": 124,
+      "uluru/uluru": 142,
+      "bora-bora/bora-bora": 119,
+      "sao-tome/sao-tome": 133
+    }
+  },
+  "labelSizePercent": 104,
+  "replaySizes": {
+    "ufo": 97,
+    "people": 145
+  },
+  "replayPositions": {},
+  "stations": {}
+}

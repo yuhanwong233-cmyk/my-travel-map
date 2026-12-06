@@ -1,0 +1,22 @@
+{
+  "rimInk": "#131515",
+  "coastBaseInk": "#73bf9e",
+  "coastInk": "#5f97a5",
+  "bubbleEdgeInk": "#201f1d",
+  "albumMaxWidth": 469,
+  "albumMaxHeight": 520,
+  "heightRatio": 97,
+  "shoulders": 3.4,
+  "asymmetry": 1.4,
+  "ripple": 0.9,
+  "size": 100,
+  "rimWeight": 100,
+  "rimGaps": 50,
+  "coastWeight": 100,
+  "waveDensity": 100,
+  "waveWeight": 100,
+  "ocean": "#e5edf0",
+  "land": "#c6dbdc",
+  "waveInk": "#79b1b9",
+  "landscapeInk": "#487275"
+}

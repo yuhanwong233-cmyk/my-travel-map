@@ -1,0 +1,16 @@
+[
+  {
+    "id": "oct-2025-giza",
+    "year": 2025,
+    "month": 10,
+    "places": ["giza"],
+    "friends": ["噜妹", "噜噜"]
+  },
+  {
+    "id": "oct-2026-sydney",
+    "year": 2026,
+    "month": 10,
+    "places": ["sydney"],
+    "friends": ["噜妹", "噜噜"]
+  }
+]
