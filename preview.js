@@ -481,6 +481,7 @@ if (!editing) {
   }
   mountTripCreator({
     homepage,
+    replayAlbum,
     onTripsUpdated(openKey) {
       refreshAfterDataChange(openKey);
     },

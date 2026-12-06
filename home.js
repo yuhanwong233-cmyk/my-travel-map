@@ -24,7 +24,7 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
   let previewPlace = null;
   let firstVisit = null;
   const wishStyle = readWishStyle();
-  let wishPicked, locationPicker = null;
+  let wishPicked, locationPicker = null, wishesHidden = false;
   let labelSizePercent = labelSize.initial;
   const labelFont = '300 10.5px ' + getComputedStyle(document.documentElement).fontFamily;
   const track = document.querySelector('.track-done');
@@ -745,7 +745,7 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
   }
   function paintWishes(ctx,project,screenScale,wishOpacity) {
     wishArtBoxes = [];
-    if ((playbackVisible && (!replayAlbum || playing)) || previewPlace) return;
+    if (wishesHidden || (playbackVisible && (!replayAlbum || playing)) || previewPlace) return;
     const edge = 26 * screenScale * wishStyle.sizePercent / 100;
     const ordered = selectedWish ? [...wishPlaces.filter(p => p !== selectedWish.wish),selectedWish.wish] : wishPlaces;
     ctx.save();
@@ -820,7 +820,7 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
       const path = paintBubble(ctx,text,x,y,scale,side,dy,half,alpha,false);
       if (pin[2]>.12) labels.push({...label,ink:bubbleEdgeInk,path});
     }
-    if (selectedWish && !playbackVisible && !previewPlace) {
+    if (selectedWish && !wishesHidden && !playbackVisible && !previewPlace) {
       const pin = project(selectedWish.wish.coords);
       if (pin) {
         const text = placeLabel(selectedWish.wish);
@@ -981,6 +981,16 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
     },
     get labelSizePercent() { return labelSizePercent; },
     set labelSizePercent(value) { labelSizePercent = value; },
+    get wishesHidden() { return wishesHidden; },
+    set wishesHidden(value) {
+      wishesHidden = Boolean(value);
+      if (wishesHidden && selectedWish) {
+        selectedWish = null;
+        status.textContent = '';
+        wishPicked?.(null, null);
+      }
+      redraw();
+    },
     setStickerDrag(handler) { beginStickerDrag = handler; },
   };
 }

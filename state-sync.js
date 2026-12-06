@@ -26,6 +26,7 @@ export function extractStateFromText(text, filename = '') {
     art: Array.isArray(raw.art) ? raw.art : [],
     layout: raw.layout ?? undefined,
     style: raw.style ?? undefined,
+    wishesHidden: typeof raw.wishesHidden === 'boolean' ? raw.wishesHidden : undefined,
   };
 }
 
@@ -164,5 +165,6 @@ export function mergeTravelState(current, incoming, mode = 'merge') {
   };
   if (incoming.layout ?? current.layout) merged.layout = structuredClone(incoming.layout ?? current.layout);
   if (incoming.style ?? current.style) merged.style = structuredClone(incoming.style ?? current.style);
+  if (typeof (incoming.wishesHidden ?? current.wishesHidden) === 'boolean') merged.wishesHidden = incoming.wishesHidden ?? current.wishesHidden;
   return merged;
 }

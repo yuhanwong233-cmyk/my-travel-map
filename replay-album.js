@@ -1,5 +1,5 @@
-import {readJournal} from './portable-map.js';
-import { places, placeLabel } from './places.js';
+import {portable,readJournal} from './portable-map.js';
+import { albums, places, placeLabel } from './places.js';
 import { mountTravelGallery } from './travel-gallery.js';
 import './replay-album.css';
 
@@ -9,15 +9,16 @@ export function createReplayAlbum(style,timeline) {
   const panel=document.createElement('dialog');
   panel.className='replay-album journal-ui';
   panel.innerHTML=`<svg class="replay-paper" aria-hidden="true"><path/></svg>
-    <div class="station-heading"><strong></strong><button type="button" aria-label="收起相册">×</button></div>
+    <div class="station-heading"><div class="station-title-group"><strong></strong><button type="button" class="station-date-btn" hidden></button></div><button type="button" class="station-close" aria-label="收起相册">×</button></div>
     <div class="station-content"><div class="bp-photos"></div></div>`;
   document.querySelector('main').append(panel);
   const title=panel.querySelector('strong');
-  const close=panel.querySelector('button');
+  const dateBtn=panel.querySelector('.station-date-btn');
+  const close=panel.querySelector('.station-close');
   const content=panel.querySelector('.station-content');
   const paper=panel.querySelector('.replay-paper path');
   const hud=document.querySelector('.map-hud');
-  let active, playback, anchor, layoutKey, closeTimer, settleTimer, manifest, pause, dismiss;
+  let active, playback, anchor, layoutKey, closeTimer, settleTimer, manifest, pause, dismiss, editDate;
   const refit=()=>{if(anchor)position(...anchor);};
   const wall=mountTravelGallery(panel,content,content.firstElementChild,refit);
   new ResizeObserver(refit).observe(panel);
@@ -111,11 +112,22 @@ export function createReplayAlbum(style,timeline) {
     panel.inert=false;
     const name=placeLabel(places[visit.placeId]);
     title.textContent=name;
+    const key=visit.recordId ? visit.recordId+'--'+visit.placeId : visit.placeId;
+    const record=albums[key];
+    const canEditDate=Boolean(record && !playback && (import.meta.env.DEV || portable));
+    dateBtn.hidden=!canEditDate;
+    if(canEditDate){
+      dateBtn.textContent=`${record.year}年${record.month}月 ✎`;
+      dateBtn.setAttribute('aria-label',`更改${name}点亮时间，当前 ${record.year}年${record.month}月`);
+      dateBtn.title='更改点亮时间';
+      dateBtn.onclick=()=>editDate?.({record,placeId:visit.placeId,key});
+    } else {
+      dateBtn.onclick=null;
+    }
     panel.setAttribute('aria-label',name+'旅行回忆');
     panel.toggleAttribute('data-playback',playback);
     if(!panel.open)panel.show();
     refit();
-    const key=visit.recordId ? visit.recordId+'--'+visit.placeId : visit.placeId;
     wall.opened(key,{playback,manifest:playback ? manifest : undefined});
     viewport.scrollTop=0;
     refit();
@@ -124,6 +136,6 @@ export function createReplayAlbum(style,timeline) {
   }
   return {
     readingTop,load:readJournal,use(data){manifest=data;},show,hide,
-    onRead(handler){pause=handler;},onClose(handler){dismiss=handler;},
+    onRead(handler){pause=handler;},onClose(handler){dismiss=handler;},onEditDate(handler){editDate=handler;},
   };
 }

@@ -34,7 +34,7 @@ export function savePortableTrips(catalog,trips) {
 }
 export function replacePortableState(nextState) {
   if (!portable) return;
-  for (const key of ['schemaVersion','exportedAt','catalog','trips','journal','assets','art','layout','style']) {
+  for (const key of ['schemaVersion','exportedAt','catalog','trips','journal','assets','art','layout','style','wishesHidden']) {
     if (nextState[key] !== undefined) portable[key] = structuredClone(nextState[key]);
   }
   markChanged();

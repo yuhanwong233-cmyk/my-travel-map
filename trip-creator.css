@@ -5,8 +5,11 @@
   right: max(12px, env(safe-area-inset-right));
   bottom: max(8px, env(safe-area-inset-bottom));
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 8px;
+  max-width: calc(100% - 24px);
 }
 .map-toolbar #map-export {
   position: static;
@@ -24,7 +27,7 @@
   box-shadow: 0 1px 0 rgba(53, 54, 44, .12);
 }
 #map-add-trip:hover { background: #f3d558; }
-#map-data-sync {
+#map-toggle-wishes, #map-data-sync {
   padding: 5px 9px;
   border: 1px solid #aaa797;
   border-radius: 12px;
@@ -34,7 +37,50 @@
   font-size: 12px;
   cursor: pointer;
 }
-#map-data-sync:hover { background: #f4f1e4; }
+#map-toggle-wishes:hover, #map-data-sync:hover { background: #f4f1e4; }
+#map-toggle-wishes[aria-pressed="true"] {
+  background: #e8ebd7;
+  border-color: #5c6549;
+  font-weight: 500;
+}
+
+/* Date badge button inside album bubble heading */
+.station-title-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.station-heading .station-date-btn {
+  width: auto;
+  height: auto;
+  padding: 2px 7px;
+  border: 1px dashed #a8a696;
+  border-radius: 9px;
+  background: #faf9f2;
+  color: #55584a;
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.station-heading .station-date-btn:hover {
+  background: #f6df78;
+  border-style: solid;
+  border-color: #5c6549;
+  color: #25261e;
+}
+.station-heading .station-date-btn[hidden] { display: none; }
+
+.date-edit-dialog {
+  width: min(340px, calc(100vw - 24px));
+}
+.date-edit-target {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #4b4e40;
+}
 
 /* Floating pill when an unvisited (wish) sticker is tapped */
 .wish-action-bar {

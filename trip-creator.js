@@ -7,7 +7,7 @@ import {
   places,
   tripRecords,
 } from './places.js';
-import { assetUrl, portable, readJournal, savePortableTrips } from './portable-map.js';
+import { assetUrl, portable, readJournal, savePortableSetting, savePortableTrips } from './portable-map.js';
 
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 function makeUniqueSlug(prefix, existing) {
@@ -43,16 +43,49 @@ function showNotice(text) {
   }, 5500);
 }
 
-export function mountTripCreator({ homepage, onTripsUpdated }) {
+export function mountTripCreator({ homepage, replayAlbum, onTripsUpdated }) {
   const main = document.querySelector('main');
   const exportBtn = document.querySelector('#map-export');
 
-  // 1. Bottom-right "+ 新增旅途" button
+  // 1. Bottom-right toolbar: "+ 新增旅途" & "隐藏/显示未点亮"
+  let toolbar = main.querySelector('.map-toolbar');
+  if (!toolbar) {
+    toolbar = document.createElement('div');
+    toolbar.className = 'map-toolbar';
+    exportBtn.before(toolbar);
+    toolbar.append(exportBtn);
+  }
   const addBtn = document.createElement('button');
   addBtn.id = 'map-add-trip';
   addBtn.type = 'button';
   addBtn.textContent = '+ 新增旅途';
   exportBtn.before(addBtn);
+
+  const wishesKey = 'travel-map.wishes-hidden';
+  const toggleWishesBtn = document.createElement('button');
+  toggleWishesBtn.id = 'map-toggle-wishes';
+  toggleWishesBtn.type = 'button';
+  exportBtn.before(toggleWishesBtn);
+
+  function syncWishesToggle(hidden) {
+    homepage.wishesHidden = hidden;
+    toggleWishesBtn.setAttribute('aria-pressed', String(hidden));
+    toggleWishesBtn.textContent = hidden ? '显示未点亮' : '隐藏未点亮';
+    toggleWishesBtn.title = hidden ? '显示地图上尚未点亮的淡色贴纸' : '隐藏地图上尚未点亮的淡色贴纸';
+  }
+  let initialHidden = false;
+  if (typeof portable?.wishesHidden === 'boolean') {
+    initialHidden = portable.wishesHidden;
+  } else {
+    try { initialHidden = localStorage.getItem(wishesKey) === '1'; } catch { /* ignore */ }
+  }
+  syncWishesToggle(initialHidden);
+  toggleWishesBtn.onclick = () => {
+    const next = !homepage.wishesHidden;
+    syncWishesToggle(next);
+    if (portable) savePortableSetting('wishesHidden', next);
+    try { localStorage.setItem(wishesKey, next ? '1' : '0'); } catch { /* ignore */ }
+  };
 
   // 2. Floating action bar when an unvisited (wish) sticker is clicked
   const wishBar = document.createElement('div');
@@ -601,4 +634,113 @@ export function mountTripCreator({ homepage, onTripsUpdated }) {
       requestAnimationFrame(() => homepage.openAlbumKey?.(pendingKey));
     }
   } catch { /* ignore */ }
+
+  // 5. Compact dialog for changing a lit destination's date
+  const dateDialog = document.createElement('dialog');
+  dateDialog.className = 'trip-dialog date-edit-dialog';
+  dateDialog.setAttribute('aria-label', '更改地点点亮时间');
+  dateDialog.innerHTML = `
+    <form class="trip-form" method="dialog" novalidate>
+      <div class="trip-head">
+        <h2>更改点亮时间</h2>
+        <button type="button" class="trip-close" aria-label="关闭">×</button>
+      </div>
+      <div class="trip-body">
+        <p class="date-edit-target"></p>
+        <div class="trip-date-row">
+          <label>
+            <span class="trip-section-label">年份</span>
+            <input class="trip-input" name="editYear" type="number" min="1950" max="2100" required>
+          </label>
+          <label>
+            <span class="trip-section-label">月份</span>
+            <select class="trip-select" name="editMonth">${monthOptions}</select>
+          </label>
+        </div>
+        <p class="trip-error" role="alert"></p>
+      </div>
+      <div class="trip-foot">
+        <button type="button" class="trip-cancel-btn">取消</button>
+        <button type="submit" class="trip-submit-btn">保存时间</button>
+      </div>
+    </form>
+  `;
+  main.append(dateDialog);
+
+  const dateForm = dateDialog.querySelector('.trip-form');
+  const dateTargetEl = dateDialog.querySelector('.date-edit-target');
+  const dateYearInput = dateForm.elements.editYear;
+  const dateMonthSelect = dateForm.elements.editMonth;
+  const dateErrorEl = dateDialog.querySelector('.trip-error');
+  const dateSubmitBtn = dateDialog.querySelector('.trip-submit-btn');
+  dateDialog.querySelector('.trip-close').onclick = () => dateDialog.close();
+  dateDialog.querySelector('.trip-cancel-btn').onclick = () => dateDialog.close();
+
+  let editingDateCtx = null;
+  replayAlbum?.onEditDate(({ record, placeId, key }) => {
+    editingDateCtx = { record, placeId, key };
+    dateErrorEl.textContent = '';
+    const name = places[placeId] ? placeLabel(places[placeId]) : placeId;
+    if (record.places.length > 1) {
+      const names = record.places.map(id => places[id] ? placeLabel(places[id]) : id).join(' · ');
+      dateTargetEl.textContent = `当前修改「${name}」（同属一趟旅途：${names}，将同步调整该趟旅途时间）`;
+    } else {
+      dateTargetEl.textContent = `修改「${name}」的点亮年月`;
+    }
+    dateYearInput.value = String(record.year);
+    dateMonthSelect.value = String(record.month);
+    if (!dateDialog.open) dateDialog.showModal();
+  });
+
+  dateForm.onsubmit = async event => {
+    event.preventDefault();
+    if (!editingDateCtx) return;
+    dateErrorEl.textContent = '';
+    const year = Number(dateYearInput.value);
+    const month = Number(dateMonthSelect.value);
+    if (!Number.isInteger(year) || year < 1 || year > 9999) {
+      dateErrorEl.textContent = '请输入有效年份';
+      return;
+    }
+    if (!Number.isInteger(month) || month < 1 || month > 12) {
+      dateErrorEl.textContent = '请选择有效月份';
+      return;
+    }
+    const { record, placeId, key } = editingDateCtx;
+    const placeName = places[placeId] ? placeLabel(places[placeId]) : placeId;
+    dateSubmitBtn.disabled = true;
+    dateSubmitBtn.textContent = '正在保存…';
+    try {
+      if (portable) {
+        const nextRecords = structuredClone(tripRecords);
+        const target = nextRecords.find(t => t.id === record.id);
+        if (!target) throw new Error('未找到对应的旅途记录');
+        target.year = year;
+        target.month = month;
+        applyCatalogAndTrips(null, nextRecords);
+        savePortableTrips(catalogData, nextRecords);
+        dateDialog.close();
+        onTripsUpdated(key);
+        showNotice(`已将「${placeName}」点亮时间改为 ${year}年${month}月，记得点「保存地图」保存`);
+      } else {
+        const response = await fetch(import.meta.env.BASE_URL + 'api/travel-trips', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'update-date', tripId: record.id, placeId, year, month }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || '时间更新失败');
+        try { sessionStorage.setItem('travel-map.just-added', data.openKey || key); } catch { /* ignore */ }
+        applyCatalogAndTrips(data.catalog, data.trips);
+        dateDialog.close();
+        onTripsUpdated(data.openKey || key);
+        showNotice(`已将「${placeName}」点亮时间改为 ${year}年${month}月`);
+      }
+    } catch (error) {
+      dateErrorEl.textContent = error.message || '时间更新失败，请重试';
+    } finally {
+      dateSubmitBtn.disabled = false;
+      dateSubmitBtn.textContent = '保存时间';
+    }
+  };
 }

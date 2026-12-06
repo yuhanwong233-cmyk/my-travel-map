@@ -166,6 +166,20 @@ export function journalPlugin() {
         const saveTrip = async () => {
           const catalog = JSON.parse(await readFile(catalogPath,'utf8'));
           const records = JSON.parse(await readFile(tripsPath,'utf8'));
+          if (payload.action === 'update-date') {
+            const year = Number(payload.year);
+            const month = Number(payload.month);
+            if (!Number.isInteger(year) || year<1 || year>9999 || !Number.isInteger(month) || month<1 || month>12) {
+              invalidImage('请选择有效的年份和月份');
+            }
+            const target = records.find(t => t.id === payload.tripId);
+            if (!target) invalidImage('未找到对应的旅途记录');
+            target.year = year;
+            target.month = month;
+            await saveManifest(tripsPath, records);
+            const pid = target.places.includes(payload.placeId) ? payload.placeId : target.places[0];
+            return { trip: target, catalog, trips: records, openKey: target.id + '--' + pid };
+          }
           const placeIds = new Set(catalog.map(p=>p.id));
           const idMap = new Map();
           const addedPlaces = [];
