@@ -272,6 +272,41 @@ export function journalPlugin() {
             await saveManifest(catalogPath, catalog);
             return { catalog, trips: records };
           }
+          if (payload.action === 'update-icon') {
+            const parentId = String(payload.parentId ?? '');
+            const subId = payload.subId ? String(payload.subId) : null;
+            const parent = catalog.find(p => p.id === parentId);
+            if (!parent) invalidImage('未找到对应的地点');
+            let art = 'place-mark.svg';
+            if (typeof payload.artDataUrl === 'string' && payload.artDataUrl.startsWith('data:')) {
+              const match = /^data:image\/[^;,]+;base64,(.+)$/s.exec(payload.artDataUrl);
+              if (!match) invalidImage('自定义图标格式无效');
+              const outDir = join(server.config.publicDir, 'custom-stickers');
+              await mkdir(outDir, { recursive: true });
+              const stamp = Date.now().toString(36);
+              const fname = `${parentId}${subId ? '-' + subId : ''}-${stamp}.webp`;
+              await sharp(Buffer.from(match[1], 'base64'), { limitInputPixels: 50_000_000 })
+                .autoOrient().resize({ width: 384, height: 384, fit: 'inside', withoutEnlargement: true })
+                .webp({ quality: 90 }).toFile(join(outDir, fname));
+              art = `custom-stickers/${fname}`;
+            } else if (typeof payload.art === 'string' && payload.art && !isAbsolute(payload.art)) {
+              const full = resolve(server.config.publicDir, payload.art);
+              const rel = relative(server.config.publicDir, full);
+              if (rel && !rel.startsWith('..') && !isAbsolute(rel)) {
+                try { if ((await stat(full)).isFile()) art = payload.art; } catch { /* fallback */ }
+              }
+            }
+            if (subId) {
+              const sub = (parent.subPlaces ?? []).find(s => s.id === subId);
+              if (!sub) invalidImage('未找到对应的子地点');
+              sub.art = art;
+            } else {
+              parent.items = parent.items?.length ? parent.items : [{ name: parent.name, art }];
+              parent.items[0].art = art;
+            }
+            await saveManifest(catalogPath, catalog);
+            return { catalog, trips: records };
+          }
           const placeIds = new Set(catalog.map(p=>p.id));
           const idMap = new Map();
           const addedPlaces = [];

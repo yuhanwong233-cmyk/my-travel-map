@@ -1,5 +1,8 @@
 import initialCatalog from './data/destinations.json' with {type:'json'};
 import initialRecords from './data/trips.json' with {type:'json'};
+import extraStickerList from './data/extra-stickers.json' with {type:'json'};
+
+export const extraStickers = extraStickerList;
 
 const stateNode = typeof document !== 'undefined' ? document.querySelector('#travel-state') : null;
 const portableState = stateNode?.textContent ? JSON.parse(stateNode.textContent) : null;

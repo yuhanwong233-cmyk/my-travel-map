@@ -470,7 +470,10 @@ if (!editing) {
       if (!(id in focusWeights)) focusWeights[id] = 1;
     }
     for (let i = scenes.length - 1; i >= 0; i--) {
-      if (!places[scenes[i].station.id]) scenes.splice(i, 1);
+      const station = stickerStations.find(s => s.id === scenes[i].station.id);
+      const oldArt = scenes[i].items.map(it => it.art).join(',');
+      const newArt = station?.defaults.map(it => it.art).join(',');
+      if (!station || oldArt !== newArt) scenes.splice(i, 1);
     }
     const existingIds = new Set(scenes.map(s => s.station.id));
     for (const station of stickerStations) {

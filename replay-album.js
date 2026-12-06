@@ -9,19 +9,20 @@ export function createReplayAlbum(style,timeline) {
   const panel=document.createElement('dialog');
   panel.className='replay-album journal-ui';
   panel.innerHTML=`<svg class="replay-paper" aria-hidden="true"><path/></svg>
-    <div class="station-heading"><div class="station-title-group"><strong></strong><button type="button" class="station-date-btn" hidden></button><button type="button" class="station-delete-btn" hidden></button></div><button type="button" class="station-close" aria-label="收起相册">×</button></div>
+    <div class="station-heading"><div class="station-title-group"><strong></strong><button type="button" class="station-date-btn" hidden></button><button type="button" class="station-icon-btn" hidden></button><button type="button" class="station-delete-btn" hidden></button></div><button type="button" class="station-close" aria-label="收起相册">×</button></div>
     <div class="subplaces-bar" hidden></div>
     <div class="station-content"><div class="bp-photos"></div></div>`;
   document.querySelector('main').append(panel);
   const title=panel.querySelector('strong');
   const dateBtn=panel.querySelector('.station-date-btn');
+  const iconBtn=panel.querySelector('.station-icon-btn');
   const deletePlaceBtn=panel.querySelector('.station-delete-btn');
   const close=panel.querySelector('.station-close');
   const subBar=panel.querySelector('.subplaces-bar');
   const content=panel.querySelector('.station-content');
   const paper=panel.querySelector('.replay-paper path');
   const hud=document.querySelector('.map-hud');
-  let active, activeSub=null, playback, anchor, layoutKey, closeTimer, settleTimer, manifest, pause, dismiss, editDate, deletePlace, selectSub, addSub, deleteSub;
+  let active, activeSub=null, playback, anchor, layoutKey, closeTimer, settleTimer, manifest, pause, dismiss, editDate, deletePlace, selectSub, addSub, deleteSub, editIcon;
   const refit=()=>{if(anchor)position(...anchor);};
   const wall=mountTravelGallery(panel,content,content.firstElementChild,refit);
   new ResizeObserver(refit).observe(panel);
@@ -141,18 +142,23 @@ export function createReplayAlbum(style,timeline) {
     const writable=Boolean(import.meta.env.DEV || portable);
     const canEdit=Boolean(record && !playback && writable);
     dateBtn.hidden=!canEdit || Boolean(subPlace);
+    iconBtn.hidden=!canEdit;
     deletePlaceBtn.hidden=!canEdit;
     if(canEdit){
       dateBtn.textContent=`${record.year}年${record.month}月 ✎`;
       dateBtn.setAttribute('aria-label',`更改${parentName}点亮时间，当前 ${record.year}年${record.month}月`);
       dateBtn.title='更改点亮时间';
       dateBtn.onclick=()=>editDate?.({record,placeId:visit.placeId,key:baseKey});
+      iconBtn.textContent='换图标';
+      iconBtn.title='修改当前地点图标';
       if(subPlace){
+        iconBtn.onclick=()=>editIcon?.({parentId:visit.placeId,subId:subPlace.id,name:subPlace.name,currentArt:subPlace.art,openKey:key});
         deletePlaceBtn.textContent='删除子地点';
         deletePlaceBtn.setAttribute('aria-label',`删除子地点 ${subPlace.name}`);
         deletePlaceBtn.title='删除此二级子地点';
         deletePlaceBtn.onclick=()=>deleteSub?.({record,parentId:visit.placeId,subPlace,key});
       } else {
+        iconBtn.onclick=()=>editIcon?.({parentId:visit.placeId,subId:null,name:parentName,currentArt:place.items[0]?.art,openKey:baseKey});
         deletePlaceBtn.textContent='取消点亮';
         deletePlaceBtn.setAttribute('aria-label',`删除错误点亮的地点 ${parentName}`);
         deletePlaceBtn.title='删除错误点亮的地点';
@@ -160,6 +166,7 @@ export function createReplayAlbum(style,timeline) {
       }
     } else {
       dateBtn.onclick=null;
+      iconBtn.onclick=null;
       deletePlaceBtn.onclick=null;
     }
 
@@ -200,8 +207,10 @@ export function createReplayAlbum(style,timeline) {
     onRead(handler){pause=handler;},onClose(handler){dismiss=handler;},
     onEditDate(handler){editDate=handler;},onDeletePlace(handler){deletePlace=handler;},
     onSelectSubPlace(handler){selectSub=handler;},onAddSubPlace(handler){addSub=handler;},onDeleteSubPlace(handler){deleteSub=handler;},
+    onEditIcon(handler){editIcon=handler;},
     triggerEditDate(payload){editDate?.(payload);},
     triggerDeletePlace(payload){deletePlace?.(payload);},
     triggerAddSubPlace(payload){addSub?.(payload);},
+    triggerEditIcon(payload){editIcon?.(payload);},
   };
 }

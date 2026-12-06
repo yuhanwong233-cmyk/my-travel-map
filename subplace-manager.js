@@ -1,4 +1,4 @@
-import { albums, allDestinations, applyCatalogAndTrips, catalogData, placeLabel, places, tripRecords } from './places.js';
+import { albums, allDestinations, applyCatalogAndTrips, catalogData, extraStickers, placeLabel, places, tripRecords } from './places.js';
 import { assetUrl, portable, replacePortableState } from './portable-map.js';
 
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -14,13 +14,15 @@ function makeUniqueSlug(prefix, existing) {
 const LANDMARK_PRESETS = {
   sydney: [
     { name: '悉尼歌剧院', coords: [151.215, -33.857], art: 'wishes/sydney.webp' },
+    { name: '邦迪海滩', coords: [151.274, -33.891], art: 'stickers/beach.webp' },
+    { name: '达令港', coords: [151.199, -33.873], art: 'stickers/pier.webp' },
+    { name: '圣玛丽大教堂', coords: [151.213, -33.871], art: 'stickers/church.webp' },
+    { name: '维多利亚街区', coords: [151.207, -33.872], art: 'stickers/victorian-street.webp' },
+    { name: '悉尼大学', coords: [151.187, -33.889], art: 'stickers/usyd.webp' },
     { name: '海港大桥', coords: [151.211, -33.852] },
-    { name: '邦迪海滩', coords: [151.274, -33.891] },
-    { name: '达令港', coords: [151.199, -33.873] },
-    { name: '曼利海滩', coords: [151.289, -33.797] },
+    { name: '曼利海滩', coords: [151.289, -33.797], art: 'stickers/beach.webp' },
     { name: '塔龙加动物园', coords: [151.241, -33.843] },
     { name: '蓝山', coords: [150.312, -33.715] },
-    { name: '悉尼大学', coords: [151.187, -33.889] },
   ],
   giza: [
     { name: '胡夫金字塔', coords: [31.134, 29.979], art: 'wishes/giza.webp' },
@@ -94,6 +96,7 @@ export function mountSubPlaceManager({ homepage, replayAlbum, onSubPlaceChanged 
       <button type="button" class="city-hud-back" aria-label="返回世界地图" title="返回世界地图">←</button>
       <strong class="city-hud-name"></strong>
       <button type="button" class="city-hud-date" title="更改点亮时间"></button>
+      <button type="button" class="city-hud-icon" title="更换该一级地点图标">换图标</button>
       <button type="button" class="city-hud-add">+ 子地点</button>
       <button type="button" class="city-hud-del" title="取消点亮该地点">取消点亮</button>
     </div>
@@ -104,6 +107,7 @@ export function mountSubPlaceManager({ homepage, replayAlbum, onSubPlaceChanged 
   const hudBackBtn = cityHud.querySelector('.city-hud-back');
   const hudNameEl = cityHud.querySelector('.city-hud-name');
   const hudDateBtn = cityHud.querySelector('.city-hud-date');
+  const hudIconBtn = cityHud.querySelector('.city-hud-icon');
   const hudAddBtn = cityHud.querySelector('.city-hud-add');
   const hudDelBtn = cityHud.querySelector('.city-hud-del');
   const hudEmptyEl = cityHud.querySelector('.city-hud-empty');
@@ -138,6 +142,14 @@ export function mountSubPlaceManager({ homepage, replayAlbum, onSubPlaceChanged 
     } else {
       hudDateBtn.hidden = true;
     }
+    hudIconBtn.hidden = !writable;
+    hudIconBtn.onclick = writable ? () => replayAlbum?.triggerEditIcon({
+      parentId: focus.placeId,
+      subId: null,
+      name: placeLabel(place),
+      currentArt: place.items?.[0]?.art || 'place-mark.svg',
+      openKey: focus.baseKey,
+    }) : null;
     hudAddBtn.hidden = !writable;
     hudAddBtn.onclick = writable ? () => replayAlbum?.triggerAddSubPlace({ record, parentId: focus.placeId, baseKey: focus.baseKey }) : null;
     hudDelBtn.hidden = !writable || !record;
@@ -249,31 +261,36 @@ export function mountSubPlaceManager({ homepage, replayAlbum, onSubPlaceChanged 
     resetIconBtn.hidden = draftIcon.art === 'place-mark.svg' && !draftIcon.dataUrl;
   }
 
-  function renderBuiltinIcons() {
-    if (builtinBox.childElementCount) return;
+  function renderBuiltinIconsInto(box, onSelect) {
+    if (box.childElementCount) return;
     const seen = new Set();
-    for (const dest of allDestinations) {
-      for (const item of dest.items ?? []) {
-        if (!item.art || item.art === 'place-mark.svg' || seen.has(item.art)) continue;
-        seen.add(item.art);
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'trip-builtin-icon-btn';
-        btn.title = item.name || dest.name;
-        const img = document.createElement('img');
-        img.src = assetUrl(item.art);
-        img.alt = item.name || dest.name;
-        img.loading = 'lazy';
-        btn.append(img);
-        btn.onclick = () => {
-          draftIcon = { art: item.art, dataUrl: null, label: item.name || dest.name };
-          iconInput.value = '';
-          syncIconUI();
-          builtinBox.hidden = true;
-        };
-        builtinBox.append(btn);
-      }
+    const list = [
+      ...extraStickers.map(s => ({ name: s.name, art: s.art })),
+      ...allDestinations.flatMap(dest => (dest.items ?? []).map(item => ({ name: item.name || dest.name, art: item.art }))),
+    ];
+    for (const item of list) {
+      if (!item.art || item.art === 'place-mark.svg' || seen.has(item.art)) continue;
+      seen.add(item.art);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'trip-builtin-icon-btn';
+      btn.title = item.name;
+      const img = document.createElement('img');
+      img.src = assetUrl(item.art);
+      img.alt = item.name;
+      img.loading = 'lazy';
+      btn.append(img);
+      btn.onclick = () => onSelect(item);
+      box.append(btn);
     }
+  }
+  function renderBuiltinIcons() {
+    renderBuiltinIconsInto(builtinBox, item => {
+      draftIcon = { art: item.art, dataUrl: null, label: item.name };
+      iconInput.value = '';
+      syncIconUI();
+      builtinBox.hidden = true;
+    });
   }
 
   iconInput.onchange = async () => {
@@ -515,6 +532,158 @@ export function mountSubPlaceManager({ homepage, replayAlbum, onSubPlaceChanged 
     } finally {
       delBtn.disabled = false;
       delBtn.textContent = '确认删除';
+    }
+  };
+
+  // Edit Icon Dialog (supports modifying ANY Level-1 destination OR Level-2 sub-place icon!)
+  const iconDialog = document.createElement('dialog');
+  iconDialog.className = 'trip-dialog subplace-dialog';
+  iconDialog.setAttribute('aria-label', '修改地点图标');
+  iconDialog.innerHTML = `
+    <form class="trip-form" method="dialog" novalidate>
+      <div class="trip-head">
+        <h2>修改地点图标</h2>
+        <button type="button" class="trip-close" aria-label="关闭">×</button>
+      </div>
+      <div class="trip-body">
+        <p class="date-edit-target edit-icon-target"></p>
+        <div class="trip-custom-icon-box" style="margin-top:0">
+          <div class="trip-icon-preview-row">
+            <img class="trip-icon-preview edit-icon-preview" alt="当前图标预览">
+            <div class="trip-icon-controls">
+              <span class="trip-icon-label edit-icon-label">当前图标</span>
+              <div class="trip-icon-btns">
+                <label class="trip-sub-btn primary trip-icon-upload">
+                  <input type="file" name="editIconFile" accept="image/*">
+                  <span>🖼️ 上传自定义图标</span>
+                </label>
+                <button type="button" class="trip-sub-btn" data-action="edit-reset-icon">默认定位标</button>
+              </div>
+            </div>
+          </div>
+          <div class="trip-builtin-icons edit-builtin-icons"></div>
+        </div>
+        <p class="trip-error" role="alert"></p>
+      </div>
+      <div class="trip-foot">
+        <button type="button" class="trip-cancel-btn">取消</button>
+        <button type="submit" class="trip-submit-btn">保存图标</button>
+      </div>
+    </form>
+  `;
+  main.append(iconDialog);
+
+  const editIconForm = iconDialog.querySelector('.trip-form');
+  const editIconTarget = iconDialog.querySelector('.edit-icon-target');
+  const editIconPreview = iconDialog.querySelector('.edit-icon-preview');
+  const editIconLabel = iconDialog.querySelector('.edit-icon-label');
+  const editIconInput = editIconForm.elements.editIconFile;
+  const editResetBtn = iconDialog.querySelector('[data-action="edit-reset-icon"]');
+  const editBuiltinBox = iconDialog.querySelector('.edit-builtin-icons');
+  const editIconErr = iconDialog.querySelector('.trip-error');
+  const editIconSubmit = iconDialog.querySelector('.trip-submit-btn');
+
+  iconDialog.querySelector('.trip-close').onclick = () => iconDialog.close();
+  iconDialog.querySelector('.trip-cancel-btn').onclick = () => iconDialog.close();
+
+  let editIconCtx = null;
+  let editDraft = { art: 'place-mark.svg', dataUrl: null, label: '当前图标' };
+
+  function syncEditIconUI() {
+    editIconPreview.src = editDraft.dataUrl || assetUrl(editDraft.art || 'place-mark.svg');
+    editIconLabel.textContent = '已选图标：' + editDraft.label;
+  }
+
+  editIconInput.onchange = async () => {
+    const file = editIconInput.files?.[0];
+    if (!file) return;
+    editIconErr.textContent = '';
+    try {
+      const dataUrl = await encodeStickerFile(file);
+      editDraft = { art: 'place-mark.svg', dataUrl, label: file.name };
+      syncEditIconUI();
+    } catch (error) {
+      editIconErr.textContent = error.message || '图片读取失败';
+    }
+  };
+  editResetBtn.onclick = () => {
+    editIconInput.value = '';
+    editDraft = { art: 'place-mark.svg', dataUrl: null, label: '默认定位标' };
+    syncEditIconUI();
+  };
+
+  replayAlbum?.onEditIcon(({ parentId, subId, name, currentArt, openKey }) => {
+    editIconCtx = { parentId, subId, name, openKey };
+    editIconErr.textContent = '';
+    editIconInput.value = '';
+    editIconTarget.textContent = `为「${name}」更换内置贴纸或上传新图标`;
+    editDraft = { art: currentArt || 'place-mark.svg', dataUrl: null, label: '当前图标' };
+    syncEditIconUI();
+    renderBuiltinIconsInto(editBuiltinBox, item => {
+      editIconInput.value = '';
+      editDraft = { art: item.art, dataUrl: null, label: item.name };
+      syncEditIconUI();
+    });
+    if (!iconDialog.open) iconDialog.showModal();
+  });
+
+  editIconForm.onsubmit = async event => {
+    event.preventDefault();
+    if (!editIconCtx) return;
+    const { parentId, subId, name, openKey } = editIconCtx;
+    editIconErr.textContent = '';
+    editIconSubmit.disabled = true;
+    editIconSubmit.textContent = '正在保存…';
+    try {
+      if (portable) {
+        const nextCatalog = structuredClone(catalogData);
+        const parent = nextCatalog.find(p => p.id === parentId);
+        if (!parent) throw new Error('未找到对应的地点');
+        let artPath = editDraft.art || 'place-mark.svg';
+        if (editDraft.dataUrl) {
+          const stamp = Date.now().toString(36);
+          artPath = `custom-stickers/${parentId}${subId ? '-' + subId : ''}-${stamp}.webp`;
+          portable.assets[artPath] = editDraft.dataUrl;
+          if (!portable.art.includes(artPath)) portable.art.push(artPath);
+        }
+        if (subId) {
+          const sub = (parent.subPlaces ?? []).find(s => s.id === subId);
+          if (!sub) throw new Error('未找到对应的子地点');
+          sub.art = artPath;
+        } else {
+          parent.items = parent.items?.length ? parent.items : [{ name: parent.name, art: artPath }];
+          parent.items[0].art = artPath;
+        }
+        applyCatalogAndTrips(nextCatalog, tripRecords);
+        replacePortableState({ catalog: nextCatalog });
+        iconDialog.close();
+        onSubPlaceChanged(openKey);
+        showNotice(`已更新「${name}」的图标，记得点保存图标同步上线`);
+      } else {
+        const response = await fetch(import.meta.env.BASE_URL + 'api/travel-trips', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'update-icon',
+            parentId,
+            subId,
+            art: editDraft.art,
+            artDataUrl: editDraft.dataUrl,
+          }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || '更新图标失败');
+        try { sessionStorage.setItem('travel-map.just-added', openKey); } catch { /* ignore */ }
+        applyCatalogAndTrips(data.catalog, data.trips);
+        iconDialog.close();
+        onSubPlaceChanged(openKey);
+        showNotice(`已更新「${name}」的图标`);
+      }
+    } catch (error) {
+      editIconErr.textContent = error.message || '保存失败，请重试';
+    } finally {
+      editIconSubmit.disabled = false;
+      editIconSubmit.textContent = '保存图标';
     }
   };
 }

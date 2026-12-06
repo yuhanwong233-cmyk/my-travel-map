@@ -3,6 +3,7 @@ import {
   allDestinations,
   applyCatalogAndTrips,
   catalogData,
+  extraStickers,
   placeLabel,
   places,
   tripRecords,
@@ -271,27 +272,29 @@ export function mountTripCreator({ homepage, replayAlbum, onTripsUpdated }) {
   function renderBuiltinIcons() {
     if (builtinIconsBox.childElementCount) return;
     const seen = new Set();
-    for (const dest of allDestinations) {
-      for (const item of dest.items ?? []) {
-        if (!item.art || item.art === 'place-mark.svg' || seen.has(item.art)) continue;
-        seen.add(item.art);
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'trip-builtin-icon-btn';
-        btn.title = item.name || dest.name;
-        const img = document.createElement('img');
-        img.src = assetUrl(item.art);
-        img.alt = item.name || dest.name;
-        img.loading = 'lazy';
-        btn.append(img);
-        btn.onclick = () => {
-          draftIcon = { art: item.art, dataUrl: null, label: item.name || dest.name };
-          customIconInput.value = '';
-          syncDraftIconUI();
-          builtinIconsBox.hidden = true;
-        };
-        builtinIconsBox.append(btn);
-      }
+    const list = [
+      ...extraStickers.map(s => ({ name: s.name, art: s.art })),
+      ...allDestinations.flatMap(dest => (dest.items ?? []).map(item => ({ name: item.name || dest.name, art: item.art }))),
+    ];
+    for (const item of list) {
+      if (!item.art || item.art === 'place-mark.svg' || seen.has(item.art)) continue;
+      seen.add(item.art);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'trip-builtin-icon-btn';
+      btn.title = item.name;
+      const img = document.createElement('img');
+      img.src = assetUrl(item.art);
+      img.alt = item.name;
+      img.loading = 'lazy';
+      btn.append(img);
+      btn.onclick = () => {
+        draftIcon = { art: item.art, dataUrl: null, label: item.name };
+        customIconInput.value = '';
+        syncDraftIconUI();
+        builtinIconsBox.hidden = true;
+      };
+      builtinIconsBox.append(btn);
     }
   }
 

@@ -98,6 +98,7 @@
   min-width: 0;
 }
 .station-heading .station-date-btn,
+.station-heading .station-icon-btn,
 .station-heading .station-delete-btn {
   width: auto;
   height: auto;
@@ -110,7 +111,8 @@
   line-height: 1.4;
   white-space: nowrap;
 }
-.station-heading .station-date-btn:hover {
+.station-heading .station-date-btn:hover,
+.station-heading .station-icon-btn:hover {
   background: #f6df78;
   border-style: solid;
   border-color: #5c6549;
@@ -127,6 +129,7 @@
   color: #8c2c1d;
 }
 .station-heading .station-date-btn[hidden],
+.station-heading .station-icon-btn[hidden],
 .station-heading .station-delete-btn[hidden] { display: none; }
 
 .trip-danger-btn {
@@ -880,7 +883,8 @@
   color: #25261e;
   white-space: nowrap;
 }
-.city-hud-date {
+.city-hud-date,
+.city-hud-icon {
   padding: 2px 8px;
   border: 1px dashed #a8a696;
   border-radius: 9px;
@@ -889,7 +893,8 @@
   font-size: 12px;
   white-space: nowrap;
 }
-.city-hud-date:hover:not(:disabled) {
+.city-hud-date:hover:not(:disabled),
+.city-hud-icon:hover:not(:disabled) {
   background: #f6df78;
   border-style: solid;
   border-color: #5c6549;
