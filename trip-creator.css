@@ -97,9 +97,9 @@
   gap: 6px;
   min-width: 0;
 }
-.station-heading .station-date-btn,
-.station-heading .station-icon-btn,
-.station-heading .station-delete-btn {
+.station-title-group .station-date-btn,
+.station-title-group .station-icon-btn,
+.station-title-group .station-delete-btn {
   width: auto;
   height: auto;
   padding: 2px 7px;
@@ -111,26 +111,26 @@
   line-height: 1.4;
   white-space: nowrap;
 }
-.station-heading .station-date-btn:hover,
-.station-heading .station-icon-btn:hover {
+.station-title-group .station-date-btn:hover,
+.station-title-group .station-icon-btn:hover {
   background: #f6df78;
   border-style: solid;
   border-color: #5c6549;
   color: #25261e;
 }
-.station-heading .station-delete-btn {
+.station-title-group .station-delete-btn {
   border-color: #d3b2aa;
   color: #a14b3c;
 }
-.station-heading .station-delete-btn:hover {
+.station-title-group .station-delete-btn:hover {
   background: #fbe9e5;
   border-style: solid;
   border-color: #c25542;
   color: #8c2c1d;
 }
-.station-heading .station-date-btn[hidden],
-.station-heading .station-icon-btn[hidden],
-.station-heading .station-delete-btn[hidden] { display: none; }
+.station-title-group .station-date-btn[hidden],
+.station-title-group .station-icon-btn[hidden],
+.station-title-group .station-delete-btn[hidden] { display: none; }
 
 .trip-danger-btn {
   padding: 6px 15px;

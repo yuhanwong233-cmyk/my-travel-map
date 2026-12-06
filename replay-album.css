@@ -1,11 +1,35 @@
 dialog.replay-album {
   position:absolute; inset:auto; z-index:2; margin:0; max-width:none; max-height:none;
-  padding:9px 11px 11px; border:0; background:transparent; overflow:visible;
+  padding:0; border:0; background:transparent; overflow:visible;
   color:var(--ink); opacity:0; scale:var(--label-w,.08) var(--label-h,.08);translate:var(--label-x,0px) var(--label-y,0px);
   transition:opacity 130ms ease,scale 175ms ease-in,translate 175ms ease-in;
 }
 .replay-album[open] { display:flex; flex-direction:column }
 .replay-album.shown { opacity:1;scale:1;translate:0 0;transition:opacity 145ms ease,scale 250ms cubic-bezier(.18,.85,.3,1),translate 250ms ease-out }
+.album-card { position:relative; flex:0 1 auto; min-height:0; display:flex; flex-direction:column; padding:9px 11px 11px }
+.subplace-float-bar {
+  flex:none; display:flex; flex-direction:column; align-items:flex-start; gap:6px;
+  margin-bottom:8px; max-width:100%;
+}
+.subplace-float-bar[hidden] { display:none }
+.subplace-float-bar .station-title-group {
+  padding:5px 10px 5px 12px;
+  background:rgba(255, 254, 250, .95);
+  border:1.35px solid #3f4237;
+  border-radius:13px 15px 12px 14px / 14px 12px 15px 13px;
+  box-shadow:0 3px 12px rgba(53, 54, 44, .10);
+}
+.subplace-float-bar .station-title-group strong { font-size:15px; font-weight:500; color:#25261e }
+.subplace-float-bar .subplaces-bar { padding:0; max-width:100% }
+.subplace-float-bar .subplace-chip {
+  background:rgba(255, 254, 250, .95);
+  border-color:#8a8c7c;
+  box-shadow:0 2px 7px rgba(53, 54, 44, .10);
+}
+.subplace-float-bar .subplace-chip[aria-pressed="true"] {
+  background:#f6df78;
+  border-color:#4f5641;
+}
 .replay-paper { position:absolute; inset:0; width:100%;height:100%;overflow:visible;z-index:-1;pointer-events:none }
 .replay-paper path { fill:var(--map-paper);stroke:var(--ink);stroke-width:1.35;stroke-linejoin:round }
 .station-heading { display:flex;justify-content:space-between;align-items:center;padding:0 3px;gap:8px;min-height:24px;flex:none }
@@ -26,9 +50,13 @@ dialog.replay-album {
 .replay-album .photo-pin button { cursor:pointer;touch-action:pan-y }
 .replay-album .journal-photo-window { flex:0 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden }
 .replay-album .journal-photo-viewport { flex:0 1 auto;min-height:0;width:100%;max-height:100%;height:auto;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y }
-dialog.replay-album[data-subplace] { z-index:5; padding:12px 15px 15px }
+dialog.replay-album[data-subplace] { z-index:5 }
+dialog.replay-album[data-subplace] .album-card { padding:12px 15px 15px }
 dialog.replay-album[data-subplace] .replay-paper { filter:drop-shadow(0 14px 36px rgba(36, 37, 30, .20)) }
-dialog.replay-album[data-subplace] .station-heading { min-height:32px; margin-bottom:2px }
-dialog.replay-album[data-subplace] .station-heading strong { font-size:16px }
+dialog.replay-album[data-subplace] .station-heading {
+  position:absolute; top:10px; right:10px; z-index:4;
+  min-height:0; padding:0; justify-content:flex-end;
+}
+dialog.replay-album[data-subplace] .travel-wall-tools { padding-right:34px }
 dialog.replay-album[data-subplace] .bp-photos[data-wall-layout] { max-width:none; width:calc(100% - 8px); margin:6px auto 12px }
 @media(prefers-reduced-motion:reduce) { dialog.replay-album, dialog.replay-album.shown { transition:none } }

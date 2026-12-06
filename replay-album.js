@@ -8,11 +8,18 @@ const clamp=(n,low,high)=>Math.max(low,Math.min(n,high));
 export function createReplayAlbum(style,timeline) {
   const panel=document.createElement('dialog');
   panel.className='replay-album journal-ui';
-  panel.innerHTML=`<svg class="replay-paper" aria-hidden="true"><path/></svg>
-    <div class="station-heading"><div class="station-title-group"><strong></strong><button type="button" class="station-date-btn" hidden></button><button type="button" class="station-icon-btn" hidden></button><button type="button" class="station-delete-btn" hidden></button></div><button type="button" class="station-close" aria-label="收起相册">×</button></div>
-    <div class="subplaces-bar" hidden></div>
-    <div class="station-content"><div class="bp-photos"></div></div>`;
+  panel.innerHTML=`<div class="subplace-float-bar" hidden></div>
+    <div class="album-card">
+      <svg class="replay-paper" aria-hidden="true"><path/></svg>
+      <div class="station-heading"><div class="station-title-group"><strong></strong><button type="button" class="station-date-btn" hidden></button><button type="button" class="station-icon-btn" hidden></button><button type="button" class="station-delete-btn" hidden></button></div><button type="button" class="station-close" aria-label="收起相册">×</button></div>
+      <div class="subplaces-bar" hidden></div>
+      <div class="station-content"><div class="bp-photos"></div></div>
+    </div>`;
   document.querySelector('main').append(panel);
+  const floatBar=panel.querySelector('.subplace-float-bar');
+  const card=panel.querySelector('.album-card');
+  const heading=panel.querySelector('.station-heading');
+  const titleGroup=panel.querySelector('.station-title-group');
   const title=panel.querySelector('strong');
   const dateBtn=panel.querySelector('.station-date-btn');
   const iconBtn=panel.querySelector('.station-icon-btn');
@@ -25,7 +32,9 @@ export function createReplayAlbum(style,timeline) {
   let active, activeSub=null, playback, anchor, layoutKey, closeTimer, settleTimer, manifest, pause, dismiss, editDate, deletePlace, selectSub, addSub, deleteSub, editIcon;
   const refit=()=>{if(anchor)position(...anchor);};
   const wall=mountTravelGallery(panel,content,content.firstElementChild,refit);
-  new ResizeObserver(refit).observe(panel);
+  const panelResize=new ResizeObserver(refit);
+  panelResize.observe(panel);
+  panelResize.observe(card);
   const viewport=wall.scrollElement;
   const read=()=>{if(playback)pause?.();};
   viewport.addEventListener('wheel',read,{passive:true});
@@ -57,16 +66,18 @@ export function createReplayAlbum(style,timeline) {
       const padX=Math.min(20,Math.max(10,Math.round(w*0.03)));
       const bottom=innerHeight-Math.max(14,Math.round(innerHeight*0.02));
       const width=Math.min(860,Math.max(260,w-padX*2));
-      const maxHeight=Math.max(240,bottom-ceiling);
+      const maxHeight=Math.max(260,bottom-ceiling);
       panel.style.visibility='';
       if(panel.style.width!==width+'px')panel.style.width=width+'px';
       if(panel.style.maxHeight!==maxHeight+'px')panel.style.maxHeight=maxHeight+'px';
       const height=Math.min(panel.offsetHeight,maxHeight);
+      const cardW=card.offsetWidth || width;
+      const cardH=card.offsetHeight || Math.max(80,height-floatBar.offsetHeight);
       const left=Math.round((w-width)/2);
-      const top=Math.round(ceiling+Math.max(0,(bottom-ceiling-height)*0.35));
+      const top=Math.round(ceiling+Math.max(0,(bottom-ceiling-height)*0.32));
       const ax=subAnchor?.x ?? w/2, ay=subAnchor?.y ?? (top+height/2);
       const ox=clamp(ax-left,24,width-24), oy=clamp(ay-top,24,height-24);
-      const key=['sub-sheet',left,top,width,height,Math.round(ox),Math.round(oy)].join('/');
+      const key=['sub-sheet',left,top,width,height,cardW,cardH,Math.round(ox),Math.round(oy)].join('/');
       if(key===layoutKey)return;
       layoutKey=key;
       Object.assign(panel.style,{left:left+'px',top:top+'px'});
@@ -75,10 +86,10 @@ export function createReplayAlbum(style,timeline) {
       panel.style.setProperty('--label-w',Math.min(1,44/Math.max(1,width)));
       panel.style.setProperty('--label-h',Math.min(1,44/Math.max(1,height)));
       panel.style.transformOrigin=ox+'px '+oy+'px';
-      paper.setAttribute('d',`M16 2 Q${width*.78} 1 ${width-14} 2 Q${width-2} 1 ${width-2} 14
-        Q${width} ${height*.8} ${width-3} ${height-12} Q${width-4} ${height-2} ${width-15} ${height-2}
-        Q${width*.27} ${height} 13 ${height-3} Q2 ${height-3} 2 ${height-15}
-        Q1 ${height*.2} 2 13 Q2 3 16 2Z`);
+      paper.setAttribute('d',`M16 2 Q${cardW*.78} 1 ${cardW-14} 2 Q${cardW-2} 1 ${cardW-2} 14
+        Q${cardW} ${cardH*.8} ${cardW-3} ${cardH-12} Q${cardW-4} ${cardH-2} ${cardW-15} ${cardH-2}
+        Q${cardW*.27} ${cardH} 13 ${cardH-3} Q2 ${cardH-3} 2 ${cardH-15}
+        Q1 ${cardH*.2} 2 13 Q2 3 16 2Z`);
       return;
     }
     const padding=8, gap=14, limit=timeline.offsetTop-35;
@@ -222,7 +233,16 @@ export function createReplayAlbum(style,timeline) {
 
     panel.setAttribute('aria-label',displayName+'旅行回忆');
     panel.toggleAttribute('data-playback',playback);
-    panel.toggleAttribute('data-subplace',Boolean(subPlace && !playback));
+    const isSubSheet=Boolean(subPlace && !playback);
+    panel.toggleAttribute('data-subplace',isSubSheet);
+    floatBar.hidden=!isSubSheet;
+    if(isSubSheet){
+      if(titleGroup.parentElement!==floatBar)floatBar.append(titleGroup);
+      if(subBar.parentElement!==floatBar)floatBar.append(subBar);
+    } else {
+      if(titleGroup.parentElement!==heading)heading.prepend(titleGroup);
+      if(subBar.parentElement!==card)heading.after(subBar);
+    }
     if(!panel.open)panel.show();
     refit();
     wall.opened(key,{playback,manifest:playback ? manifest : undefined});
