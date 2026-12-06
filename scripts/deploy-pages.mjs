@@ -19,7 +19,12 @@ await mkdir(stage, { recursive: true });
 await copyFile(join(root, 'dist', 'travel-map.html'), join(stage, 'index.html'));
 await writeFile(join(stage, '.nojekyll'), '');
 
+const gitName = execFileSync('git', ['config', 'user.name'], { cwd: root, encoding: 'utf8' }).trim() || 'travel-map';
+const gitEmail = execFileSync('git', ['config', 'user.email'], { cwd: root, encoding: 'utf8' }).trim() || 'travel-map@users.noreply.github.com';
+
 run('git', ['init', '-b', 'gh-pages'], stage);
+run('git', ['config', 'user.name', gitName], stage);
+run('git', ['config', 'user.email', gitEmail], stage);
 run('git', ['add', 'index.html', '.nojekyll'], stage);
 run('git', ['commit', '-m', 'deploy: update travel map'], stage);
 run('git', ['remote', 'add', 'origin', remoteUrl], stage);
