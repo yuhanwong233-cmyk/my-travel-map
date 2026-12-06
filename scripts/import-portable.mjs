@@ -70,6 +70,15 @@ export async function exportProjectDataPack(projectRoot) {
   const trips = JSON.parse(await readFile(join(projectRoot, 'data/trips.json'), 'utf8'));
   const journal = JSON.parse(await readFile(join(publicDir, 'travel-journal/index.json'), 'utf8'));
   const paths = new Set();
+  const customArt = [];
+  for (const place of catalog) {
+    for (const item of place.items ?? []) {
+      if (item.art?.startsWith('custom-stickers/')) {
+        paths.add(item.art);
+        customArt.push(item.art);
+      }
+    }
+  }
   for (const entry of Object.values(journal)) {
     for (const p of entry.photos ?? []) {
       if (p.file) paths.add(p.file);
@@ -94,7 +103,7 @@ export async function exportProjectDataPack(projectRoot) {
     trips,
     journal,
     assets,
-    art: [],
+    art: customArt,
   };
 }
 
@@ -174,10 +183,22 @@ export async function importStateToProject(projectRoot, incoming, mode = 'merge'
     }
   }
 
-  // Ensure any custom place items reference valid existing public files (fallback to place-mark.svg)
+  // Materialize custom city stickers from incoming assets, or fallback to place-mark.svg if missing
   for (const place of merged.catalog) {
     for (const item of place.items ?? []) {
       const full = safePublicPath(publicDir, item.art);
+      if (full && !(await exists(full)) && incomingAssets[item.art]) {
+        const decoded = decodeDataUrl(incomingAssets[item.art]);
+        if (decoded) {
+          await mkdir(dirname(full), { recursive: true });
+          await sharp(decoded.buffer, { limitInputPixels: 50_000_000 })
+            .autoOrient()
+            .resize({ width: 384, height: 384, fit: 'inside', withoutEnlargement: true })
+            .webp({ quality: 90 })
+            .toFile(full);
+          continue;
+        }
+      }
       if (!full || !(await exists(full))) {
         item.art = 'place-mark.svg';
       }

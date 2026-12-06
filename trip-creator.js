@@ -7,7 +7,7 @@ import {
   places,
   tripRecords,
 } from './places.js';
-import { portable, readJournal, savePortableTrips } from './portable-map.js';
+import { assetUrl, portable, readJournal, savePortableTrips } from './portable-map.js';
 
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 function makeUniqueSlug(prefix, existing) {
@@ -16,6 +16,21 @@ function makeUniqueSlug(prefix, existing) {
   let n = 2;
   while (existing.has(base + '-' + n)) n++;
   return base + '-' + n;
+}
+
+async function encodeStickerFile(file, maxEdge = 384) {
+  if (!file?.size) throw new Error('请选择图片文件');
+  const bitmap = await createImageBitmap(file);
+  try {
+    const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/webp', 0.9);
+  } finally {
+    bitmap.close();
+  }
 }
 
 function showNotice(text) {
@@ -104,6 +119,23 @@ export function mountTripCreator({ homepage, onTripsUpdated }) {
               <input class="trip-input" name="customLon" type="number" step="0.01" min="-180" max="180" placeholder="经度（如 139.69）">
               <input class="trip-input" name="customLat" type="number" step="0.01" min="-90" max="90" placeholder="纬度（如 35.69）">
             </div>
+            <div class="trip-custom-icon-box">
+              <div class="trip-icon-preview-row">
+                <img class="trip-icon-preview" alt="图标预览">
+                <div class="trip-icon-controls">
+                  <span class="trip-icon-label">地图图标：默认定位标</span>
+                  <div class="trip-icon-btns">
+                    <label class="trip-sub-btn trip-icon-upload">
+                      <input type="file" name="customIconFile" accept="image/*">
+                      <span>🖼️ 上传自定义图标</span>
+                    </label>
+                    <button type="button" class="trip-sub-btn" data-action="toggle-builtin-icons">🎨 选内置贴纸</button>
+                    <button type="button" class="trip-sub-btn" data-action="reset-icon" hidden>恢复默认</button>
+                  </div>
+                </div>
+              </div>
+              <div class="trip-builtin-icons" hidden></div>
+            </div>
             <div class="trip-custom-actions">
               <button type="button" class="trip-sub-btn" data-action="pick-globe">📍 在地球上点选位置</button>
               <button type="button" class="trip-sub-btn primary" data-action="add-custom">加入本次地点</button>
@@ -142,6 +174,12 @@ export function mountTripCreator({ homepage, onTripsUpdated }) {
   const customRegion = form.elements.customRegion;
   const customLon = form.elements.customLon;
   const customLat = form.elements.customLat;
+  const customIconInput = form.elements.customIconFile;
+  const iconPreviewImg = dialog.querySelector('.trip-icon-preview');
+  const iconLabelEl = dialog.querySelector('.trip-icon-label');
+  const toggleBuiltinIconsBtn = dialog.querySelector('[data-action="toggle-builtin-icons"]');
+  const resetIconBtn = dialog.querySelector('[data-action="reset-icon"]');
+  const builtinIconsBox = dialog.querySelector('.trip-builtin-icons');
   const pickGlobeBtn = dialog.querySelector('[data-action="pick-globe"]');
   const addCustomBtn = dialog.querySelector('[data-action="add-custom"]');
   const friendsPool = dialog.querySelector('.trip-friends-pool');
@@ -152,6 +190,63 @@ export function mountTripCreator({ homepage, onTripsUpdated }) {
   let pendingNewPlaces = [];
   let knownFriends = [];
   let chosenFriends = new Set();
+  let draftIcon = { art: 'place-mark.svg', dataUrl: null, label: '默认定位标' };
+
+  function syncDraftIconUI() {
+    iconPreviewImg.src = draftIcon.dataUrl || assetUrl(draftIcon.art);
+    iconLabelEl.textContent = '地图图标：' + draftIcon.label;
+    resetIconBtn.hidden = draftIcon.art === 'place-mark.svg' && !draftIcon.dataUrl;
+  }
+
+  function renderBuiltinIcons() {
+    if (builtinIconsBox.childElementCount) return;
+    const seen = new Set();
+    for (const dest of allDestinations) {
+      for (const item of dest.items ?? []) {
+        if (!item.art || item.art === 'place-mark.svg' || seen.has(item.art)) continue;
+        seen.add(item.art);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'trip-builtin-icon-btn';
+        btn.title = item.name || dest.name;
+        const img = document.createElement('img');
+        img.src = assetUrl(item.art);
+        img.alt = item.name || dest.name;
+        img.loading = 'lazy';
+        btn.append(img);
+        btn.onclick = () => {
+          draftIcon = { art: item.art, dataUrl: null, label: item.name || dest.name };
+          customIconInput.value = '';
+          syncDraftIconUI();
+          builtinIconsBox.hidden = true;
+        };
+        builtinIconsBox.append(btn);
+      }
+    }
+  }
+
+  customIconInput.onchange = async () => {
+    const file = customIconInput.files?.[0];
+    if (!file) return;
+    errorEl.textContent = '';
+    try {
+      const dataUrl = await encodeStickerFile(file);
+      draftIcon = { art: 'place-mark.svg', dataUrl, label: file.name };
+      syncDraftIconUI();
+      builtinIconsBox.hidden = true;
+    } catch (error) {
+      errorEl.textContent = error.message || '图片读取失败，请换一张 PNG/JPG/WebP';
+    }
+  };
+  toggleBuiltinIconsBtn.onclick = () => {
+    renderBuiltinIcons();
+    builtinIconsBox.hidden = !builtinIconsBox.hidden;
+  };
+  resetIconBtn.onclick = () => {
+    draftIcon = { art: 'place-mark.svg', dataUrl: null, label: '默认定位标' };
+    customIconInput.value = '';
+    syncDraftIconUI();
+  };
 
   function allSelectablePlaces() {
     return [...allDestinations, ...pendingNewPlaces];
@@ -296,6 +391,10 @@ export function mountTripCreator({ homepage, onTripsUpdated }) {
     customRegion.value = '';
     customLon.value = '';
     customLat.value = '';
+    customIconInput.value = '';
+    draftIcon = { art: 'place-mark.svg', dataUrl: null, label: '默认定位标' };
+    builtinIconsBox.hidden = true;
+    syncDraftIconUI();
     await refreshKnownFriends();
     chosenFriends = new Set(knownFriends);
     renderSelectedStops();
@@ -341,13 +440,16 @@ export function mountTripCreator({ homepage, onTripsUpdated }) {
     }
     const existingIds = new Set(allSelectablePlaces().map(p => p.id));
     const tempId = makeUniqueSlug('place-' + Date.now().toString(36), existingIds);
+    const customArt = draftIcon.dataUrl ? `custom-stickers/${tempId}.webp` : draftIcon.art;
     const newPlace = {
       id: tempId,
       tempId,
       name,
       region,
       coords: [Math.round(lon * 100) / 100, Math.round(lat * 100) / 100],
-      items: [{ id: 'place-mark', name, art: 'place-mark.svg' }],
+      art: customArt,
+      artDataUrl: draftIcon.dataUrl,
+      items: [{ id: tempId, name, art: customArt }],
     };
     pendingNewPlaces.push(newPlace);
     selectedIds.push(tempId);
@@ -355,6 +457,10 @@ export function mountTripCreator({ homepage, onTripsUpdated }) {
     customRegion.value = '';
     customLon.value = '';
     customLat.value = '';
+    customIconInput.value = '';
+    draftIcon = { art: 'place-mark.svg', dataUrl: null, label: '默认定位标' };
+    builtinIconsBox.hidden = true;
+    syncDraftIconUI();
     customDetails.open = false;
     errorEl.textContent = '';
     renderSelectedStops();
@@ -422,10 +528,16 @@ export function mountTripCreator({ homepage, onTripsUpdated }) {
           const id = makeUniqueSlug(p.id, placeIds);
           placeIds.add(id);
           idMap.set(p.id, id);
+          let artPath = p.art || 'place-mark.svg';
+          if (p.artDataUrl) {
+            artPath = `custom-stickers/${id}.webp`;
+            portable.assets[artPath] = p.artDataUrl;
+            if (!portable.art.includes(artPath)) portable.art.push(artPath);
+          }
           nextCatalog.push({
             name: p.name,
             coords: p.coords,
-            items: [{ name: p.name, art: 'place-mark.svg' }],
+            items: [{ name: p.name, art: artPath }],
             region: p.region,
             id,
           });
@@ -458,6 +570,8 @@ export function mountTripCreator({ homepage, onTripsUpdated }) {
               region: p.region,
               coords: p.coords,
               itemName: p.name,
+              art: p.art,
+              artDataUrl: p.artDataUrl,
             })),
           }),
         });

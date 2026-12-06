@@ -188,8 +188,17 @@ export function mountDataSync({ onStateImported }) {
     exportPackBtn.textContent = '正在打包数据…';
     try {
       if (portable) {
-        // Export user data + only user-referenced assets (photos/avatars/custom places) to keep JSON tidy
+        // Export user data + only user-referenced assets (photos/avatars/custom stickers) to keep JSON tidy
         const usedPaths = new Set();
+        const customArt = [];
+        for (const place of portable.catalog ?? catalogData) {
+          for (const item of place.items ?? []) {
+            if (item.art?.startsWith('custom-stickers/')) {
+              usedPaths.add(item.art);
+              customArt.push(item.art);
+            }
+          }
+        }
         for (const entry of Object.values(portable.journal ?? {})) {
           for (const p of entry.photos ?? []) {
             if (p.file && !p.file.startsWith('data:')) usedPaths.add(p.file);
@@ -208,7 +217,7 @@ export function mountDataSync({ onStateImported }) {
           trips: portable.trips ?? tripRecords,
           journal: portable.journal ?? {},
           assets: slimAssets,
-          art: [],
+          art: customArt,
           layout: portable.layout,
           style: portable.style,
         });

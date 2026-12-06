@@ -147,7 +147,7 @@ export function mergeTravelState(current, incoming, mode = 'merge') {
   // Merge assets: keep all current built-in art, bring in all user photo/avatar/custom-place assets from incoming
   const assets = { ...(current.assets ?? {}) };
   for (const [path, dataUrl] of Object.entries(incoming.assets ?? {})) {
-    if (!(path in assets) || path.startsWith('travel-journal/') || path.startsWith('avatars/')) {
+    if (!(path in assets) || path.startsWith('travel-journal/') || path.startsWith('avatars/') || path.startsWith('custom-stickers/')) {
       assets[path] = dataUrl;
     }
   }

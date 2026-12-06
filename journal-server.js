@@ -1,6 +1,6 @@
 import { randomUUID, createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile, rename, rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, readFile, writeFile, rename, rm, stat } from 'node:fs/promises';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import sharp from 'sharp';
 import { editAlbum } from './journal-actions.js';
 import { exportProjectDataPack, importStateToProject } from './scripts/import-portable.mjs';
@@ -159,7 +159,7 @@ export function journalPlugin() {
         const chunks=[];let size=0;
         for await (const chunk of req) {
           size+=chunk.length;
-          if (size>256*1024) return respond(413,{error:'请求过大'});
+          if (size>12*1024*1024) return respond(413,{error:'请求过大'});
           chunks.push(chunk);
         }
         const payload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
@@ -181,10 +181,31 @@ export function journalPlugin() {
             placeIds.add(id);
             if (raw.tempId) idMap.set(raw.tempId, id);
             const itemName = String(raw.itemName ?? '').trim() || name;
+            let art = 'place-mark.svg';
+            if (typeof raw.artDataUrl === 'string' && raw.artDataUrl.startsWith('data:')) {
+              const match = /^data:image\/[^;,]+;base64,(.+)$/s.exec(raw.artDataUrl);
+              if (!match) invalidImage('自定义图标格式无效');
+              const outDir = join(server.config.publicDir, 'custom-stickers');
+              await mkdir(outDir, { recursive: true });
+              try {
+                await sharp(Buffer.from(match[1], 'base64'), { limitInputPixels: 50_000_000 })
+                  .autoOrient()
+                  .resize({ width: 384, height: 384, fit: 'inside', withoutEnlargement: true })
+                  .webp({ quality: 90 })
+                  .toFile(join(outDir, id + '.webp'));
+                art = 'custom-stickers/' + id + '.webp';
+              } catch { invalidImage('自定义图标无法读取，请选择 PNG、JPG 或 WebP'); }
+            } else if (typeof raw.art === 'string' && raw.art && !isAbsolute(raw.art)) {
+              const full = resolve(server.config.publicDir, raw.art);
+              const rel = relative(server.config.publicDir, full);
+              if (rel && !rel.startsWith('..') && !isAbsolute(rel)) {
+                try { if ((await stat(full)).isFile()) art = raw.art; } catch { /* fallback */ }
+              }
+            }
             const place = {
               name,
               coords: [Math.round(coords[0]*100)/100, Math.round(coords[1]*100)/100],
-              items: [{ name: itemName, art: 'place-mark.svg' }],
+              items: [{ name: itemName, art }],
               region,
               id,
             };
