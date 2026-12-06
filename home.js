@@ -293,10 +293,14 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
   }
   function flyTo(coords, zoom, panX, panY, duration) {
     deferSpin();
-    const route = geoInterpolate([view.longitude, view.latitude], coords);
-    flight = { route, coords, from: view.zoom, zoom, panX: view.panX, panY: view.panY,
+    const wrapLon = l => ((l % 360) + 540) % 360 - 180;
+    const fromLon = wrapLon(view.longitude);
+    const toCoords = [wrapLon(coords[0]), clamp(coords[1], -89, 89)];
+    view.longitude = fromLon;
+    const route = geoInterpolate([fromLon, view.latitude], toCoords);
+    flight = { route, coords: toCoords, from: view.zoom, zoom, panX: view.panX, panY: view.panY,
       endX: panX, endY: panY, start: performance.now(),
-      duration: reduced.matches ? 0 : duration ?? 480 + Math.min(route.distance, 2) * 200 };
+      duration: reduced.matches ? 0 : duration ?? 420 + Math.min(route.distance, 2) * 180 };
     redraw();
   }
   function select(index, start = 0) {
@@ -1063,10 +1067,12 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
     const sideRoom=xMax-xMin-15;
     const horizontal=Math.abs(nx)>Math.abs(ny) && sideRoom>=Math.min(220,width*.60);
     const edge=horizontal ? (nx<0?'left':'right') : (ny>0?'bottom':'top');
-    let x=clamp(midX+clamp(nx,-.6,.6)*midX,Math.min(xMin,xMax),Math.max(xMin,xMax));
-    let y=clamp(midY+clamp(ny,-.6,.6)*(midY-ceiling),Math.min(yMin,yMax),Math.max(yMin,yMax));
-    if(horizontal)x=edge==='left' ? xMin : xMax;
-    else y=edge==='top' ? yMin : yMax;
+    const safeXMin = Math.min(xMin, xMax), safeXMax = Math.max(xMin, xMax);
+    const safeYMin = Math.min(yMin, yMax), safeYMax = Math.max(yMin, yMax);
+    let x=clamp(midX+clamp(nx,-.6,.6)*midX,safeXMin,safeXMax);
+    let y=clamp(midY+clamp(ny,-.6,.6)*(midY-ceiling),safeYMin,safeYMax);
+    if(horizontal)x=edge==='left' ? safeXMin : safeXMax;
+    else y=edge==='top' ? safeYMin : safeYMax;
     returnView ??= {...view};
     let targetZoom = placeFocusZoom;
     if (subCount) {
@@ -1078,11 +1084,13 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
       }
       targetZoom = clamp(3.4 / Math.max(maxDeg, 0.55), 2.8, 5.4);
     }
-    const zoom=limitZoom(targetZoom), ratio=zoom/view.zoom;
-    const pose=stationPose({view,project,syncProjection},place.coords,x-dx,y-dy*scale,midX,centerY(),ratio,ratio);
+    const zoom=limitZoom(targetZoom);
+    // Rotate directly to the destination (no crooked side-spin) and pan gently beside the album bubble.
+    const endPanX=(x-dx)-midX;
+    const endPanY=(y-dy*scale)-centerY();
     stationDock={id,width,ceiling,floor,edge,subCount};
     stopMotion();
-    flyTo(pose.coords,zoom,pose.panX,pose.panY,540);
+    flyTo(place.coords,zoom,endPanX,endPanY,460);
   }
   return {
     coverLabel(id) { coveredLabel = id; deferSpin(); redraw(); },
