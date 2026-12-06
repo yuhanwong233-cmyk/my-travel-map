@@ -46,6 +46,7 @@ export function photoReorder(gallery,viewport,enabled,saveMove) {
   }
   function end(x,y){
     if(!ghost){cancel();return;}
+    gallery.dataset.draggedAt=String(Date.now());
     hold.x=x;hold.y=y;paint(false);
     const source=hold.tile,destination=target;
     cancel();

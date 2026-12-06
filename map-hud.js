@@ -23,9 +23,14 @@ export function mountMapHud(timeline){
   function render(people){
     party.replaceChildren(...people.slice(0,5).map(person=>{
       const face=partyAvatar(person);
-      face.setAttribute('role','group');
-      face.setAttribute('aria-label',person.name);face.title=person.name;
-      if(!person.persona)return face;
+      const openBtn=document.createElement('button');
+      openBtn.type='button';
+      openBtn.className='party-avatar-btn';
+      openBtn.setAttribute('aria-label',person.name+'（点击定制头像）');
+      openBtn.title=person.name+' · 点击定制头像';
+      openBtn.append(face);
+      openBtn.onclick=()=>window.dispatchEvent(new Event('travel-open-avatar-manager'));
+      if(!person.persona)return openBtn;
       const profile=document.createElement('details');
       profile.className='party-profile';profile.name='map-party-profile';
       const trigger=document.createElement('summary');
@@ -37,7 +42,10 @@ export function mountMapHud(timeline){
         if(event.pointerType==='mouse')profile.open=false;
       });
       trigger.addEventListener('click',event=>{
-        if(event.pointerType==='mouse' && event.detail)event.preventDefault();
+        if(event.pointerType==='mouse' && event.detail){
+          event.preventDefault();
+          window.dispatchEvent(new Event('travel-open-avatar-manager'));
+        }
       });
       face.removeAttribute('title');
       trigger.append(face);

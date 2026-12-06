@@ -34,7 +34,7 @@ export function savePortableTrips(catalog,trips) {
 }
 export function replacePortableState(nextState) {
   if (!portable) return;
-  for (const key of ['schemaVersion','exportedAt','catalog','trips','journal','assets','art','layout','style','wishesHidden']) {
+  for (const key of ['schemaVersion','exportedAt','catalog','trips','journal','assets','art','layout','style','wishesHidden','memberAvatars']) {
     if (nextState[key] !== undefined) portable[key] = structuredClone(nextState[key]);
   }
   markChanged();
@@ -64,6 +64,7 @@ export function buildCleanShellHtml() {
     journal: {},
     catalog: builtInCatalog,
     trips: [],
+    memberAvatars: {},
   };
   const node = shell.querySelector('#travel-state');
   node.textContent = JSON.stringify(cleanState).replaceAll('<', '\\u003c');
@@ -82,6 +83,7 @@ export function exportDataPack(state) {
     journal: state.journal ?? {},
     assets: state.assets ?? {},
     art: state.art ?? [],
+    ...(state.memberAvatars ? { memberAvatars: state.memberAvatars } : {}),
     ...(state.layout ? { layout: state.layout } : {}),
     ...(state.style ? { style: state.style } : {}),
   };
@@ -124,6 +126,7 @@ function serializeMap(template,state) {
   for(const place of state.catalog ?? []){
     for(const item of place.items ?? [])if(item.art)paths.add(item.art);
   }
+  for(const av of Object.values(state.memberAvatars ?? {}))if(av)paths.add(av);
   for(const entry of Object.values(state.journal)){
     for(const photo of entry.photos ?? []){paths.add(photo.file);paths.add(photo.preview);}
     for(const person of entry.people ?? [])paths.add(person.avatar);

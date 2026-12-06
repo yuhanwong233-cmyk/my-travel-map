@@ -180,6 +180,38 @@ export function journalPlugin() {
             const pid = target.places.includes(payload.placeId) ? payload.placeId : target.places[0];
             return { trip: target, catalog, trips: records, openKey: target.id + '--' + pid };
           }
+          if (payload.action === 'delete-place') {
+            const tripId = String(payload.tripId ?? '');
+            const placeId = String(payload.placeId ?? '');
+            const idx = records.findIndex(t => t.id === tripId);
+            if (idx < 0) invalidImage('未找到对应的旅途记录');
+            records[idx].places = records[idx].places.filter(id => id !== placeId);
+            if (!records[idx].places.length) records.splice(idx, 1);
+            const stillUsed = records.some(t => t.places.includes(placeId));
+            let catalogChanged = false;
+            if (!stillUsed) {
+              const pIdx = catalog.findIndex(p => p.id === placeId);
+              if (pIdx >= 0) {
+                const isCustom = (catalog[pIdx].items ?? []).every(i =>
+                  i.art === 'place-mark.svg' || i.art?.startsWith('custom-stickers/')
+                );
+                if (isCustom) {
+                  catalog.splice(pIdx, 1);
+                  catalogChanged = true;
+                }
+              }
+            }
+            const albumKey = tripId + '--' + placeId;
+            const journal = JSON.parse(await readFile(manifest, 'utf8'));
+            if (Object.hasOwn(journal, albumKey)) {
+              delete journal[albumKey];
+              await saveManifest(manifest, journal);
+              await rm(join(root, albumKey), { recursive: true, force: true }).catch(() => {});
+            }
+            if (catalogChanged) await saveManifest(catalogPath, catalog);
+            await saveManifest(tripsPath, records);
+            return { catalog, trips: records };
+          }
           const placeIds = new Set(catalog.map(p=>p.id));
           const idMap = new Map();
           const addedPlaces = [];
@@ -280,6 +312,48 @@ export function journalPlugin() {
         queue = result.catch(()=>{});
         respond(200, await result);
       } catch (error) { respond(error.status ?? 500,{error:error.status ? error.message : '导入数据失败，请重试'}); }
+    });
+    server.middlewares.use('/api/travel-avatars',async(req,res)=>{
+      const respond=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
+      try {
+        if (req.method!=='POST') return respond(405,{error:'请使用上传头像按钮'});
+        const origin = new URL(req.headers.origin ?? 'about:blank');
+        if (!['localhost','127.0.0.1','[::1]'].includes(origin.hostname) || origin.host!==req.headers.host) return respond(403,{error:'请从本机项目打开'});
+        const chunks=[];let size=0;
+        for await (const chunk of req) {
+          size+=chunk.length;
+          if (size>12*1024*1024) return respond(413,{error:'头像文件过大'});
+          chunks.push(chunk);
+        }
+        const payload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        const name = String(payload.name ?? '').trim();
+        if (!name) return respond(400,{error:'缺少成员名称'});
+        const avatarsPath = join(server.config.root, 'data/avatars.json');
+        const saveAvatar = async () => {
+          let current = {};
+          try { current = JSON.parse(await readFile(avatarsPath,'utf8')); } catch { current = {}; }
+          if (payload.dataUrl) {
+            const match = /^data:image\/[^;,]+;base64,(.+)$/s.exec(String(payload.dataUrl));
+            if (!match) invalidImage('头像格式无效');
+            const outDir = join(server.config.publicDir, 'avatars');
+            await mkdir(outDir, { recursive: true });
+            const file = 'member-' + randomUUID().slice(0, 8) + '.webp';
+            await sharp(Buffer.from(match[1], 'base64'), { limitInputPixels: 50_000_000 })
+              .autoOrient()
+              .resize({ width: 192, height: 192, fit: 'cover' })
+              .webp({ quality: 90 })
+              .toFile(join(outDir, file));
+            current[name] = 'avatars/' + file;
+          } else {
+            delete current[name];
+          }
+          await saveManifest(avatarsPath, current);
+          return { memberAvatars: current };
+        };
+        const result = queue.then(saveAvatar);
+        queue = result.catch(()=>{});
+        respond(200, await result);
+      } catch (error) { respond(error.status ?? 500,{error:error.status ? error.message : '头像保存失败'}); }
     });
   }};
 }

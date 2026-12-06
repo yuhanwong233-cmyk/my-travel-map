@@ -20,7 +20,9 @@ async function renderPortable(root, bundle) {
   const catalog = await json('data/destinations.json');
   const trips = await json('data/trips.json');
   const journal = await json('public/travel-journal/index.json');
-  const art = new Set(['place-mark.svg','replay/ufo.webp',...trips.map(trip=>trip.icon).filter(Boolean)]);
+  let memberAvatars = {};
+  try { memberAvatars = await json('data/avatars.json'); } catch { memberAvatars = {}; }
+  const art = new Set(['place-mark.svg','replay/ufo.webp',...trips.map(trip=>trip.icon).filter(Boolean),...Object.values(memberAvatars).filter(v=>typeof v==='string' && !v.startsWith('data:'))]);
   for (const place of catalog) for (const item of place.items) art.add(item.art);
   const paths = new Set(art);
   for (const album of Object.values(journal)) {
@@ -37,7 +39,7 @@ async function renderPortable(root, bundle) {
     const path='vendor/doodlecss/'+svg+'.svg';
     style=style.replaceAll('../'+path,await image(path));
   }
-  const state={schemaVersion:1,exportedAt:new Date().toISOString(),art:[...art],assets,journal,catalog,trips};
+  const state={schemaVersion:1,exportedAt:new Date().toISOString(),art:[...art],assets,journal,catalog,trips,memberAvatars};
   const notices=await Promise.all(['LICENSE',...['d3-array','d3-geo','internmap','justified-layout','doodlecss'].map(id=>'public/vendor/'+id+'/LICENSE')].map(file=>readFile(join(root,file),'utf8')));
   const code=script.code.replace(/<\/script/gi,'<\\/script');
   return html.replace(/<script\b[^>]*\bsrc="[^"]+"[^>]*><\/script>/,'')

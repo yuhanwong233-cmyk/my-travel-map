@@ -9,16 +9,17 @@ export function createReplayAlbum(style,timeline) {
   const panel=document.createElement('dialog');
   panel.className='replay-album journal-ui';
   panel.innerHTML=`<svg class="replay-paper" aria-hidden="true"><path/></svg>
-    <div class="station-heading"><div class="station-title-group"><strong></strong><button type="button" class="station-date-btn" hidden></button></div><button type="button" class="station-close" aria-label="收起相册">×</button></div>
+    <div class="station-heading"><div class="station-title-group"><strong></strong><button type="button" class="station-date-btn" hidden></button><button type="button" class="station-delete-btn" hidden></button></div><button type="button" class="station-close" aria-label="收起相册">×</button></div>
     <div class="station-content"><div class="bp-photos"></div></div>`;
   document.querySelector('main').append(panel);
   const title=panel.querySelector('strong');
   const dateBtn=panel.querySelector('.station-date-btn');
+  const deletePlaceBtn=panel.querySelector('.station-delete-btn');
   const close=panel.querySelector('.station-close');
   const content=panel.querySelector('.station-content');
   const paper=panel.querySelector('.replay-paper path');
   const hud=document.querySelector('.map-hud');
-  let active, playback, anchor, layoutKey, closeTimer, settleTimer, manifest, pause, dismiss, editDate;
+  let active, playback, anchor, layoutKey, closeTimer, settleTimer, manifest, pause, dismiss, editDate, deletePlace;
   const refit=()=>{if(anchor)position(...anchor);};
   const wall=mountTravelGallery(panel,content,content.firstElementChild,refit);
   new ResizeObserver(refit).observe(panel);
@@ -116,13 +117,19 @@ export function createReplayAlbum(style,timeline) {
     const record=albums[key];
     const canEditDate=Boolean(record && !playback && (import.meta.env.DEV || portable));
     dateBtn.hidden=!canEditDate;
+    deletePlaceBtn.hidden=!canEditDate;
     if(canEditDate){
       dateBtn.textContent=`${record.year}年${record.month}月 ✎`;
       dateBtn.setAttribute('aria-label',`更改${name}点亮时间，当前 ${record.year}年${record.month}月`);
       dateBtn.title='更改点亮时间';
       dateBtn.onclick=()=>editDate?.({record,placeId:visit.placeId,key});
+      deletePlaceBtn.textContent='取消点亮';
+      deletePlaceBtn.setAttribute('aria-label',`删除错误点亮的地点 ${name}`);
+      deletePlaceBtn.title='删除错误点亮的地点';
+      deletePlaceBtn.onclick=()=>deletePlace?.({record,placeId:visit.placeId,key});
     } else {
       dateBtn.onclick=null;
+      deletePlaceBtn.onclick=null;
     }
     panel.setAttribute('aria-label',name+'旅行回忆');
     panel.toggleAttribute('data-playback',playback);
@@ -136,6 +143,6 @@ export function createReplayAlbum(style,timeline) {
   }
   return {
     readingTop,load:readJournal,use(data){manifest=data;},show,hide,
-    onRead(handler){pause=handler;},onClose(handler){dismiss=handler;},onEditDate(handler){editDate=handler;},
+    onRead(handler){pause=handler;},onClose(handler){dismiss=handler;},onEditDate(handler){editDate=handler;},onDeletePlace(handler){deletePlace=handler;},
   };
 }

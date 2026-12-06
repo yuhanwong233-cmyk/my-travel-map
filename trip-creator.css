@@ -27,7 +27,7 @@
   box-shadow: 0 1px 0 rgba(53, 54, 44, .12);
 }
 #map-add-trip:hover { background: #f3d558; }
-#map-toggle-wishes, #map-cloud-sync, #map-data-sync {
+#map-cloud-sync, #map-more-btn {
   padding: 5px 9px;
   border: 1px solid #aaa797;
   border-radius: 12px;
@@ -37,14 +37,51 @@
   font-size: 12px;
   cursor: pointer;
 }
-#map-toggle-wishes:hover, #map-cloud-sync:hover, #map-data-sync:hover { background: #f4f1e4; }
-#map-toggle-wishes[aria-pressed="true"] {
+#map-cloud-sync:hover, #map-more-btn:hover { background: #f4f1e4; }
+#map-more-btn[aria-expanded="true"] {
   background: #e8ebd7;
   border-color: #5c6549;
+}
+.map-more-wrap {
+  position: relative;
+}
+.map-more-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 7px);
+  min-width: 132px;
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  background: var(--map-paper);
+  border: 1.4px solid #494c41;
+  border-radius: 12px 14px 11px 13px / 13px 11px 14px 12px;
+  box-shadow: 0 8px 22px rgba(53, 54, 44, .18);
+  z-index: 6;
+}
+.map-more-menu[hidden] { display: none; }
+.map-more-menu button {
+  position: static !important;
+  width: 100%;
+  padding: 7px 10px !important;
+  border: 0 !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  text-align: left;
+  font-size: 12.5px !important;
+  white-space: nowrap;
+  color: #35362c;
+}
+.map-more-menu button:hover {
+  background: #f4f1e4 !important;
+}
+.map-more-menu #map-toggle-wishes[aria-pressed="true"] {
+  background: #e8ebd7 !important;
   font-weight: 500;
 }
 
-/* Date badge button inside album bubble heading */
+/* Date badge & delete button inside album bubble heading */
 .station-title-group {
   display: flex;
   align-items: center;
@@ -52,7 +89,8 @@
   gap: 6px;
   min-width: 0;
 }
-.station-heading .station-date-btn {
+.station-heading .station-date-btn,
+.station-heading .station-delete-btn {
   width: auto;
   height: auto;
   padding: 2px 7px;
@@ -70,7 +108,30 @@
   border-color: #5c6549;
   color: #25261e;
 }
-.station-heading .station-date-btn[hidden] { display: none; }
+.station-heading .station-delete-btn {
+  border-color: #d3b2aa;
+  color: #a14b3c;
+}
+.station-heading .station-delete-btn:hover {
+  background: #fbe9e5;
+  border-style: solid;
+  border-color: #c25542;
+  color: #8c2c1d;
+}
+.station-heading .station-date-btn[hidden],
+.station-heading .station-delete-btn[hidden] { display: none; }
+
+.trip-danger-btn {
+  padding: 6px 15px;
+  border: 1.3px solid #a83d2b;
+  border-radius: 11px;
+  background: #df5e48;
+  color: #fffefa;
+  font-size: 13px;
+  font-weight: 500;
+}
+.trip-danger-btn:hover { background: #c94c36; }
+.trip-danger-btn:disabled { opacity: .6; cursor: progress; }
 
 .date-edit-dialog {
   width: min(340px, calc(100vw - 24px));
@@ -637,5 +698,73 @@
 .cloud-foot-left, .cloud-foot-right {
   display: flex;
   gap: 8px;
+  align-items: center;
+}
+
+/* Custom member avatars: show crisp circular avatars instead of text names */
+.map-party .party-avatar-btn {
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  transition: transform 140ms ease;
+}
+.map-party .party-avatar-btn:hover { transform: scale(1.07); }
+.friend-avatar {
+  border-radius: 50%;
+  object-fit: cover !important;
+  border: 1.25px solid #686155;
+  background: #fffefa;
+}
+.travel-companions .friend .friend-name {
+  display: none;
+}
+.friend-avatar-edit {
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid #b5b3a3;
+  border-radius: 8px;
+  background: #faf9f2;
+  font-size: 11.5px;
+  color: #46493c;
+  white-space: nowrap;
+}
+.friend-avatar-edit:hover { background: #f6df78; border-color: #5c6549; }
+
+.avatar-dialog {
+  width: min(380px, calc(100vw - 24px));
+}
+.avatar-member-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.avatar-member-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid #d5d3c5;
+  border-radius: 10px;
+  background: #faf9f2;
+}
+.avatar-member-row :is(.friend-avatar, .friend-initial) {
+  width: 40px;
+  height: 40px;
+  font-size: 16px;
+}
+.avatar-member-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: #2f3127;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.avatar-member-actions {
+  display: flex;
+  gap: 6px;
   align-items: center;
 }

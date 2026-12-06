@@ -69,8 +69,16 @@ export async function exportProjectDataPack(projectRoot) {
   const catalog = JSON.parse(await readFile(join(projectRoot, 'data/destinations.json'), 'utf8'));
   const trips = JSON.parse(await readFile(join(projectRoot, 'data/trips.json'), 'utf8'));
   const journal = JSON.parse(await readFile(join(publicDir, 'travel-journal/index.json'), 'utf8'));
+  let memberAvatars = {};
+  try { memberAvatars = JSON.parse(await readFile(join(projectRoot, 'data/avatars.json'), 'utf8')); } catch { memberAvatars = {}; }
   const paths = new Set();
   const customArt = [];
+  for (const av of Object.values(memberAvatars)) {
+    if (typeof av === 'string' && !av.startsWith('data:')) {
+      paths.add(av);
+      customArt.push(av);
+    }
+  }
   for (const place of catalog) {
     for (const item of place.items ?? []) {
       if (item.art?.startsWith('custom-stickers/')) {
@@ -102,6 +110,7 @@ export async function exportProjectDataPack(projectRoot) {
     catalog,
     trips,
     journal,
+    memberAvatars,
     assets,
     art: customArt,
   };
@@ -113,13 +122,16 @@ export async function importStateToProject(projectRoot, incoming, mode = 'merge'
   const catalogPath = join(projectRoot, 'data/destinations.json');
   const tripsPath = join(projectRoot, 'data/trips.json');
   const manifestPath = join(journalDir, 'index.json');
+  const avatarsPath = join(projectRoot, 'data/avatars.json');
 
   const currentCatalog = JSON.parse(await readFile(catalogPath, 'utf8'));
   const currentTrips = JSON.parse(await readFile(tripsPath, 'utf8'));
   const currentJournal = JSON.parse(await readFile(manifestPath, 'utf8'));
+  let currentAvatars = {};
+  try { currentAvatars = JSON.parse(await readFile(avatarsPath, 'utf8')); } catch { currentAvatars = {}; }
 
   const merged = mergeTravelState(
-    { catalog: currentCatalog, trips: currentTrips, journal: currentJournal, assets: {}, art: [] },
+    { catalog: currentCatalog, trips: currentTrips, journal: currentJournal, memberAvatars: currentAvatars, assets: {}, art: [] },
     incoming,
     mode
   );
@@ -205,14 +217,44 @@ export async function importStateToProject(projectRoot, incoming, mode = 'merge'
     }
   }
 
+  // Materialize memberAvatars to public/avatars/
+  const nextAvatars = {};
+  for (const [name, av] of Object.entries(merged.memberAvatars ?? {})) {
+    if (typeof av === 'string' && av.startsWith('data:')) {
+      const decoded = decodeDataUrl(av);
+      if (!decoded) continue;
+      const outDir = join(publicDir, 'avatars');
+      await mkdir(outDir, { recursive: true });
+      const file = 'member-' + randomUUID().slice(0, 8) + '.webp';
+      await sharp(decoded.buffer, { limitInputPixels: 50_000_000 })
+        .autoOrient().resize({ width: 192, height: 192, fit: 'cover' }).webp({ quality: 90 })
+        .toFile(join(outDir, file));
+      nextAvatars[name] = 'avatars/' + file;
+    } else if (typeof av === 'string' && av) {
+      const full = safePublicPath(publicDir, av);
+      if (full && !(await exists(full)) && incomingAssets[av]) {
+        const decoded = decodeDataUrl(incomingAssets[av]);
+        if (decoded) {
+          await mkdir(dirname(full), { recursive: true });
+          await sharp(decoded.buffer, { limitInputPixels: 50_000_000 })
+            .autoOrient().resize({ width: 192, height: 192, fit: 'cover' }).webp({ quality: 90 })
+            .toFile(full);
+        }
+      }
+      if (full && (await exists(full))) nextAvatars[name] = av;
+    }
+  }
+
   await atomicWriteJson(catalogPath, merged.catalog);
   await atomicWriteJson(tripsPath, merged.trips);
   await atomicWriteJson(manifestPath, merged.journal);
+  await atomicWriteJson(avatarsPath, nextAvatars);
 
   return {
     catalog: merged.catalog,
     trips: merged.trips,
     journal: merged.journal,
+    memberAvatars: nextAvatars,
   };
 }
 

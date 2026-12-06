@@ -13,6 +13,8 @@ import { createShuttle, rebuildReplay } from './ufo-replay.js';
 import { mountTripCreator } from './trip-creator.js';
 import { mountDataSync } from './data-sync.js';
 import { mountCloudSync } from './cloud-sync.js';
+import { mountAvatarManager } from './avatar-manager.js';
+import { applyMemberAvatars } from './journal-data.js';
 import './bubble-photos.css';
 import { mountHome } from './home.js';
 import landSource from './data/ne_110m_land.geojson?raw';
@@ -476,18 +478,23 @@ if (!editing) {
     if (imported?.layout) applySnapshot(imported.layout);
     else applySnapshot(portable?.layout ?? projectLayout);
     if (imported?.style) applyStyle(imported.style);
+    if (imported?.memberAvatars) {
+      applyMemberAvatars(imported.memberAvatars);
+      window.dispatchEvent(new Event('travel-avatars-updated'));
+    }
     if (typeof imported?.wishesHidden === 'boolean') {
       homepage.wishesHidden = imported.wishesHidden;
       const btn = document.querySelector('#map-toggle-wishes');
       if (btn) {
         btn.setAttribute('aria-pressed', String(imported.wishesHidden));
-        btn.textContent = imported.wishesHidden ? '显示未点亮' : '隐藏未点亮';
+        btn.textContent = imported.wishesHidden ? '👁️ 显示未点亮' : '🙈 隐藏未点亮';
       }
     }
     window.dispatchEvent(new Event('travel-trips-updated'));
     homepage.syncTrips(openKey);
     draw();
   }
+  mountAvatarManager();
   mountTripCreator({
     homepage,
     replayAlbum,

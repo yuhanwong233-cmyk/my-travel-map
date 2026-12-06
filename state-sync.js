@@ -27,6 +27,7 @@ export function extractStateFromText(text, filename = '') {
     layout: raw.layout ?? undefined,
     style: raw.style ?? undefined,
     wishesHidden: typeof raw.wishesHidden === 'boolean' ? raw.wishesHidden : undefined,
+    memberAvatars: raw.memberAvatars && typeof raw.memberAvatars === 'object' ? raw.memberAvatars : undefined,
   };
 }
 
@@ -154,6 +155,10 @@ export function mergeTravelState(current, incoming, mode = 'merge') {
   }
   const art = [...new Set([...(current.art ?? []), ...(incoming.art ?? [])])];
 
+  const memberAvatars = mode === 'replace' && incoming.memberAvatars
+    ? structuredClone(incoming.memberAvatars)
+    : { ...(current.memberAvatars ?? {}), ...(incoming.memberAvatars ?? {}) };
+
   const merged = {
     schemaVersion: STATE_SCHEMA_VERSION,
     exportedAt: new Date().toISOString(),
@@ -162,6 +167,7 @@ export function mergeTravelState(current, incoming, mode = 'merge') {
     journal,
     assets,
     art,
+    memberAvatars,
   };
   if (incoming.layout ?? current.layout) merged.layout = structuredClone(incoming.layout ?? current.layout);
   if (incoming.style ?? current.style) merged.style = structuredClone(incoming.style ?? current.style);

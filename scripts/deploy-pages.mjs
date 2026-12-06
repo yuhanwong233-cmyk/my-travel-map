@@ -53,6 +53,7 @@ if (existingVault) {
         journal: {},
         catalog: builtInCatalog,
         trips: [],
+        memberAvatars: {},
       };
       return open + JSON.stringify(cleanState).replaceAll('<', '\\u003c') + close;
     }

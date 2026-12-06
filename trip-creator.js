@@ -7,7 +7,7 @@ import {
   places,
   tripRecords,
 } from './places.js';
-import { assetUrl, portable, readJournal, savePortableSetting, savePortableTrips } from './portable-map.js';
+import { assetUrl, portable, readJournal, replacePortableState, savePortableSetting, savePortableTrips } from './portable-map.js';
 
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 function makeUniqueSlug(prefix, existing) {
@@ -47,30 +47,61 @@ export function mountTripCreator({ homepage, replayAlbum, onTripsUpdated }) {
   const main = document.querySelector('main');
   const exportBtn = document.querySelector('#map-export');
 
-  // 1. Bottom-right toolbar: "+ 新增旅途" & "隐藏/显示未点亮"
+  // 1. Bottom-right toolbar: "+ 新增旅途", (cloud sync inserted here), and folded "⋯ 更多" menu
   let toolbar = main.querySelector('.map-toolbar');
   if (!toolbar) {
     toolbar = document.createElement('div');
     toolbar.className = 'map-toolbar';
     exportBtn.before(toolbar);
-    toolbar.append(exportBtn);
   }
   const addBtn = document.createElement('button');
   addBtn.id = 'map-add-trip';
   addBtn.type = 'button';
   addBtn.textContent = '+ 新增旅途';
-  exportBtn.before(addBtn);
+
+  const moreWrap = document.createElement('div');
+  moreWrap.className = 'map-more-wrap';
+  const moreBtn = document.createElement('button');
+  moreBtn.id = 'map-more-btn';
+  moreBtn.type = 'button';
+  moreBtn.setAttribute('aria-haspopup', 'menu');
+  moreBtn.setAttribute('aria-expanded', 'false');
+  moreBtn.textContent = '⋯ 更多';
+  const moreMenu = document.createElement('div');
+  moreMenu.className = 'map-more-menu';
+  moreMenu.setAttribute('role', 'menu');
+  moreMenu.hidden = true;
 
   const wishesKey = 'travel-map.wishes-hidden';
   const toggleWishesBtn = document.createElement('button');
   toggleWishesBtn.id = 'map-toggle-wishes';
   toggleWishesBtn.type = 'button';
-  exportBtn.before(toggleWishesBtn);
+  toggleWishesBtn.setAttribute('role', 'menuitem');
+
+  moreMenu.append(toggleWishesBtn, exportBtn);
+  moreWrap.append(moreBtn, moreMenu);
+  toolbar.append(addBtn, moreWrap);
+
+  function setMoreOpen(open) {
+    moreMenu.hidden = !open;
+    moreBtn.setAttribute('aria-expanded', String(open));
+  }
+  moreBtn.onclick = e => {
+    e.stopPropagation();
+    setMoreOpen(moreMenu.hidden);
+  };
+  document.addEventListener('pointerdown', e => {
+    if (!moreMenu.hidden && !moreWrap.contains(e.target)) setMoreOpen(false);
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !moreMenu.hidden) { setMoreOpen(false); moreBtn.focus(); }
+  });
+  moreMenu.addEventListener('click', () => setMoreOpen(false));
 
   function syncWishesToggle(hidden) {
     homepage.wishesHidden = hidden;
     toggleWishesBtn.setAttribute('aria-pressed', String(hidden));
-    toggleWishesBtn.textContent = hidden ? '显示未点亮' : '隐藏未点亮';
+    toggleWishesBtn.textContent = hidden ? '👁️ 显示未点亮' : '🙈 隐藏未点亮';
     toggleWishesBtn.title = hidden ? '显示地图上尚未点亮的淡色贴纸' : '隐藏地图上尚未点亮的淡色贴纸';
   }
   let initialHidden = false;
@@ -741,6 +772,96 @@ export function mountTripCreator({ homepage, replayAlbum, onTripsUpdated }) {
     } finally {
       dateSubmitBtn.disabled = false;
       dateSubmitBtn.textContent = '保存时间';
+    }
+  };
+
+  // 6. Confirm dialog for deleting a mistakenly lit destination
+  const deleteDialog = document.createElement('dialog');
+  deleteDialog.className = 'trip-dialog date-edit-dialog';
+  deleteDialog.setAttribute('aria-label', '删除错误点亮的地点');
+  deleteDialog.innerHTML = `
+    <div class="trip-form">
+      <div class="trip-head">
+        <h2>取消点亮该地点？</h2>
+        <button type="button" class="trip-close" aria-label="关闭">×</button>
+      </div>
+      <div class="trip-body">
+        <p class="date-edit-target"></p>
+        <p class="trip-error" role="alert"></p>
+      </div>
+      <div class="trip-foot">
+        <button type="button" class="trip-cancel-btn">再想想</button>
+        <button type="button" class="trip-danger-btn">确认删除</button>
+      </div>
+    </div>
+  `;
+  main.append(deleteDialog);
+  const delTargetEl = deleteDialog.querySelector('.date-edit-target');
+  const delErrorEl = deleteDialog.querySelector('.trip-error');
+  const delConfirmBtn = deleteDialog.querySelector('.trip-danger-btn');
+  deleteDialog.querySelector('.trip-close').onclick = () => deleteDialog.close();
+  deleteDialog.querySelector('.trip-cancel-btn').onclick = () => deleteDialog.close();
+
+  let deletingCtx = null;
+  replayAlbum?.onDeletePlace(({ record, placeId, key }) => {
+    deletingCtx = { record, placeId, key };
+    delErrorEl.textContent = '';
+    const name = places[placeId] ? placeLabel(places[placeId]) : placeId;
+    delTargetEl.textContent = `确定移除「${name}」（${record.year}年${record.month}月）吗？该站点相册中的照片与评论将一并删除，地点会恢复为未点亮状态。`;
+    if (!deleteDialog.open) deleteDialog.showModal();
+  });
+
+  delConfirmBtn.onclick = async () => {
+    if (!deletingCtx) return;
+    const { record, placeId, key } = deletingCtx;
+    const name = places[placeId] ? placeLabel(places[placeId]) : placeId;
+    delErrorEl.textContent = '';
+    delConfirmBtn.disabled = true;
+    delConfirmBtn.textContent = '正在删除…';
+    try {
+      if (portable) {
+        const nextRecords = structuredClone(tripRecords);
+        const idx = nextRecords.findIndex(t => t.id === record.id);
+        if (idx >= 0) {
+          nextRecords[idx].places = nextRecords[idx].places.filter(id => id !== placeId);
+          if (!nextRecords[idx].places.length) nextRecords.splice(idx, 1);
+        }
+        const stillUsed = nextRecords.some(t => t.places.includes(placeId));
+        let nextCatalog = structuredClone(catalogData);
+        if (!stillUsed) {
+          const placeObj = nextCatalog.find(p => p.id === placeId);
+          const isCustom = placeObj && (placeObj.items ?? []).every(i =>
+            i.art === 'place-mark.svg' || i.art?.startsWith('custom-stickers/')
+          );
+          if (isCustom) nextCatalog = nextCatalog.filter(p => p.id !== placeId);
+        }
+        const nextJournal = structuredClone(portable.journal ?? {});
+        delete nextJournal[key];
+        applyCatalogAndTrips(nextCatalog, nextRecords);
+        replacePortableState({ catalog: nextCatalog, trips: nextRecords, journal: nextJournal });
+        deleteDialog.close();
+        replayAlbum?.hide();
+        onTripsUpdated(null);
+        showNotice(`已取消点亮「${name}」，记得点「同步上线」或「保存地图」保存`);
+      } else {
+        const response = await fetch(import.meta.env.BASE_URL + 'api/travel-trips', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'delete-place', tripId: record.id, placeId }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || '删除失败');
+        applyCatalogAndTrips(data.catalog, data.trips);
+        deleteDialog.close();
+        replayAlbum?.hide();
+        onTripsUpdated(null);
+        showNotice(`已取消点亮「${name}」`);
+      }
+    } catch (error) {
+      delErrorEl.textContent = error.message || '删除失败，请重试';
+    } finally {
+      delConfirmBtn.disabled = false;
+      delConfirmBtn.textContent = '确认删除';
     }
   };
 }

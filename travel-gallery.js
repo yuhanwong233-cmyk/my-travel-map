@@ -5,6 +5,7 @@ import { photoTile } from './photo-wall-tiles.js';
 import './travel-gallery.css';
 import { photoReorder } from './photo-reorder.js';
 import { photoPins } from './photo-pins.js';
+import { createPhotoLightbox } from './photo-lightbox.js';
 import { nicknameTail, journalChoices, journalFileField, journalViewport, journalInk, toolIcon } from './journal-ui.js';
 
 const base = import.meta.env.BASE_URL;
@@ -124,6 +125,7 @@ export function mountTravelGallery(dialog,scroll,gallery,requestFit) {
   sheet.oncancel=e=>{e.preventDefault();e.stopPropagation();dismiss();};
   gallery.dataset.wallLayout='collage';gallery.dataset.ink='';
   const arrangePhotos=mountPhotoLayout(gallery);
+  const lightbox=createPhotoLightbox(avatar);
   let current;
   const pins=photoPins(photoViewport,avatar,saveJournalChange,writable,personSheet);
   const reorder=writable ? photoReorder(gallery,photoViewport,
@@ -220,7 +222,13 @@ export function mountTravelGallery(dialog,scroll,gallery,requestFit) {
         hit.onclick=()=>{if(s.selected.has(photo.id))s.selected.delete(photo.id);else s.selected.add(photo.id);
           hit.setAttribute('aria-pressed',String(s.selected.has(photo.id)));controls();};
       } else hit.setAttribute('aria-label','评论 '+photo.name);
-      tile.append(hit);pins.attach(tile,photo,notes,s,hit);return tile;
+      tile.append(hit);pins.attach(tile,photo,notes,s,hit);
+      tile.addEventListener('click',e=>{
+        if(s.mode || s.busy || e.target.closest('button,.photo-pin,.pin-popup,figcaption'))return;
+        if(Date.now()-Number(gallery.dataset.draggedAt || 0)<300)return;
+        lightbox.open(s.album.photos,index,s.album.comments,s.album.authors);
+      });
+      return tile;
     }));
     arrangePhotos();
     empty.hidden=s.loading || !!s.error || s.album.photos.length>0;
@@ -239,6 +247,9 @@ export function mountTravelGallery(dialog,scroll,gallery,requestFit) {
     if(current?.id!==id || current.busy)return;
     Object.assign(current.entry,{people:entry.people,removedPeople:entry.removedPeople});
     render();
+  });
+  window.addEventListener('travel-avatars-updated',()=>{
+    if(current && !current.busy)render();
   });
   function setMode(mode) {
     current.mode=mode;current.selected.clear();render();
@@ -287,7 +298,14 @@ export function mountTravelGallery(dialog,scroll,gallery,requestFit) {
           }catch(error){if(session===current)message.textContent=error.message;}
           finally{if(session===current)form.inert=false;}
         };
-        row.append(avatar(person),name,remove);
+        const avatarBtn=document.createElement('button');avatarBtn.type='button';
+        avatarBtn.className='friend-avatar-edit';
+        avatarBtn.textContent='换头像';
+        avatarBtn.onclick=()=>{
+          sheet.close();
+          window.dispatchEvent(new Event('travel-open-avatar-manager'));
+        };
+        row.append(avatar(person),name,avatarBtn,remove);
         return row;
       }));
     }

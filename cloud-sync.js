@@ -1,4 +1,5 @@
 import { applyCatalogAndTrips, catalogData, tripRecords } from './places.js';
+import { memberAvatars } from './journal-data.js';
 import {
   buildCleanShellHtml,
   markPortableSynced,
@@ -130,12 +131,20 @@ function collectUserVaultPayload() {
       }
     }
   }
+  const currentAvatars = portable?.memberAvatars ?? memberAvatars;
+  for (const av of Object.values(currentAvatars)) {
+    if (typeof av === 'string' && !av.startsWith('data:') && portable?.assets?.[av]) {
+      userAssets[av] = portable.assets[av];
+      customArt.push(av);
+    }
+  }
   const payload = {
     schemaVersion: STATE_SCHEMA_VERSION,
     exportedAt: new Date().toISOString(),
     catalog: structuredClone(currentCatalog),
     trips: structuredClone(currentTrips),
     journal: structuredClone(currentJournal),
+    memberAvatars: structuredClone(currentAvatars),
     assets: userAssets,
     art: customArt,
   };
@@ -147,8 +156,7 @@ function collectUserVaultPayload() {
 
 export function mountCloudSync({ onVaultLoaded }) {
   const main = document.querySelector('main');
-  const toolbar = main.querySelector('.map-toolbar');
-  const dataSyncBtn = main.querySelector('#map-data-sync');
+  const moreWrap = main.querySelector('.map-more-wrap');
   const exportBtn = main.querySelector('#map-export');
 
   let sessionPassword = '';
@@ -156,12 +164,12 @@ export function mountCloudSync({ onVaultLoaded }) {
   let lastVaultText = null;
   let lockOverlay = null;
 
-  // Insert "☁️ 同步上线" button into toolbar
+  // Insert "☁️ 同步上线" button into toolbar before "⋯ 更多"
   const cloudBtn = document.createElement('button');
   cloudBtn.id = 'map-cloud-sync';
   cloudBtn.type = 'button';
   cloudBtn.textContent = '☁️ 同步上线';
-  (dataSyncBtn ?? exportBtn).before(cloudBtn);
+  (moreWrap ?? exportBtn).before(cloudBtn);
 
   function hydrateDecryptedVault(decrypted, mode = 'replace') {
     const current = {
@@ -173,6 +181,7 @@ export function mountCloudSync({ onVaultLoaded }) {
       layout: portable?.layout,
       style: portable?.style,
       wishesHidden: portable?.wishesHidden,
+      memberAvatars: portable?.memberAvatars ?? memberAvatars,
     };
     const merged = mergeTravelState(current, decrypted, mode);
     applyCatalogAndTrips(merged.catalog, merged.trips);

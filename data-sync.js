@@ -1,4 +1,5 @@
 import { applyCatalogAndTrips, catalogData, tripRecords } from './places.js';
+import { memberAvatars } from './journal-data.js';
 import { exportDataPack, portable, replacePortableState } from './portable-map.js';
 import { extractStateFromText, mergeTravelState, summarizeState } from './state-sync.js';
 
@@ -16,22 +17,18 @@ export function mountDataSync({ onStateImported }) {
   const main = document.querySelector('main');
   const exportBtn = document.querySelector('#map-export');
 
-  // Group bottom-right actions cleanly into one flex toolbar
-  let toolbar = main.querySelector('.map-toolbar');
-  if (!toolbar) {
-    toolbar = document.createElement('div');
-    toolbar.className = 'map-toolbar';
-    exportBtn.before(toolbar);
-    const addBtn = main.querySelector('#map-add-trip');
-    if (addBtn) toolbar.append(addBtn);
-    toolbar.append(exportBtn);
-  }
-
+  // Place "数据迁移" inside the folded "⋯ 更多" menu alongside "隐藏未点亮" & "保存地图"
+  const moreMenu = main.querySelector('.map-more-menu');
   const syncBtn = document.createElement('button');
   syncBtn.id = 'map-data-sync';
   syncBtn.type = 'button';
-  syncBtn.textContent = '数据迁移';
-  exportBtn.before(syncBtn);
+  syncBtn.setAttribute('role', 'menuitem');
+  syncBtn.textContent = '📦 数据迁移';
+  if (moreMenu) {
+    exportBtn.before(syncBtn);
+  } else {
+    exportBtn.before(syncBtn);
+  }
 
   const dialog = document.createElement('dialog');
   dialog.className = 'trip-dialog data-sync-dialog';
@@ -152,6 +149,7 @@ export function mountDataSync({ onStateImported }) {
           catalog: portable.catalog ?? catalogData,
           trips: portable.trips ?? tripRecords,
           journal: portable.journal ?? {},
+          memberAvatars: portable.memberAvatars ?? memberAvatars,
           assets: portable.assets ?? {},
           art: portable.art ?? [],
           layout: portable.layout,
@@ -208,6 +206,13 @@ export function mountDataSync({ onStateImported }) {
             if (person.avatar && !person.avatar.startsWith('data:')) usedPaths.add(person.avatar);
           }
         }
+        const currentAvatars = portable.memberAvatars ?? memberAvatars;
+        for (const av of Object.values(currentAvatars)) {
+          if (typeof av === 'string' && !av.startsWith('data:')) {
+            usedPaths.add(av);
+            customArt.push(av);
+          }
+        }
         const slimAssets = {};
         for (const path of usedPaths) {
           if (portable.assets?.[path]) slimAssets[path] = portable.assets[path];
@@ -216,6 +221,7 @@ export function mountDataSync({ onStateImported }) {
           catalog: portable.catalog ?? catalogData,
           trips: portable.trips ?? tripRecords,
           journal: portable.journal ?? {},
+          memberAvatars: currentAvatars,
           assets: slimAssets,
           art: customArt,
           layout: portable.layout,
