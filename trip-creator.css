@@ -27,7 +27,7 @@
   box-shadow: 0 1px 0 rgba(53, 54, 44, .12);
 }
 #map-add-trip:hover { background: #f3d558; }
-#map-toggle-wishes, #map-data-sync {
+#map-toggle-wishes, #map-cloud-sync, #map-data-sync {
   padding: 5px 9px;
   border: 1px solid #aaa797;
   border-radius: 12px;
@@ -37,7 +37,7 @@
   font-size: 12px;
   cursor: pointer;
 }
-#map-toggle-wishes:hover, #map-data-sync:hover { background: #f4f1e4; }
+#map-toggle-wishes:hover, #map-cloud-sync:hover, #map-data-sync:hover { background: #f4f1e4; }
 #map-toggle-wishes[aria-pressed="true"] {
   background: #e8ebd7;
   border-color: #5c6549;
@@ -556,4 +556,86 @@
 .sync-card-actions {
   display: flex;
   justify-content: flex-end;
+}
+
+/* Encrypted vault lock screen & cloud sync modal */
+.vault-lock-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 99;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: radial-gradient(circle at 50% 42%, #fffefa 0%, #f5f2e6 100%);
+}
+.vault-lock-card {
+  width: min(360px, 100%);
+  padding: 24px 22px 22px;
+  background: var(--map-paper);
+  border: 1.6px solid #35362c;
+  border-radius: 16px 19px 17px 15px / 17px 15px 18px 16px;
+  box-shadow: 0 14px 36px rgba(53, 54, 44, .14);
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  text-align: center;
+}
+.vault-lock-icon {
+  font-size: 32px;
+  line-height: 1;
+}
+.vault-lock-card h1 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 500;
+  color: #2b2c23;
+}
+.vault-lock-desc {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #5d6051;
+}
+.vault-remember {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #55584a;
+  cursor: pointer;
+}
+.vault-unlock-btn {
+  width: 100%;
+  padding: 9px 16px;
+}
+.cloud-status-pill {
+  padding: 7px 10px;
+  border-radius: 9px;
+  font-size: 12px;
+  background: #f4f1e4;
+  border: 1px solid #c6c4b5;
+  color: #46493c;
+}
+.cloud-status-pill[data-encrypted="true"] {
+  background: #ebf0dc;
+  border-color: #8fa075;
+  color: #28311f;
+}
+.cloud-steps {
+  margin: 7px 0 2px;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #4a4d40;
+}
+.cloud-steps a { color: #3d5a3b; text-decoration: underline; }
+.cloud-foot {
+  justify-content: space-between;
+  align-items: center;
+}
+.cloud-foot-left, .cloud-foot-right {
+  display: flex;
+  gap: 8px;
+  align-items: center;
 }

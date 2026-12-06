@@ -39,6 +39,40 @@ export function replacePortableState(nextState) {
   }
   markChanged();
 }
+export function markPortableSynced() {
+  downloaded = revision;
+}
+export function buildCleanShellHtml() {
+  if (!portable || !shell) return null;
+  const builtInCatalog = (portable.catalog ?? []).filter(place =>
+    (place.items ?? []).every(item => !item.art?.startsWith('custom-stickers/'))
+  );
+  const builtInArt = new Set(['place-mark.svg', 'replay/ufo.webp']);
+  for (const place of builtInCatalog) {
+    for (const item of place.items ?? []) if (item.art) builtInArt.add(item.art);
+  }
+  const builtInAssets = {};
+  for (const path of builtInArt) {
+    if (portable.assets?.[path]) builtInAssets[path] = portable.assets[path];
+  }
+  const cleanState = {
+    schemaVersion: 1,
+    exportedAt: new Date().toISOString(),
+    vaultEncrypted: true,
+    art: [...builtInArt],
+    assets: builtInAssets,
+    journal: {},
+    catalog: builtInCatalog,
+    trips: [],
+  };
+  const node = shell.querySelector('#travel-state');
+  node.textContent = JSON.stringify(cleanState).replaceAll('<', '\\u003c');
+  try {
+    return '<!doctype html>\n' + shell.outerHTML;
+  } finally {
+    node.textContent = '';
+  }
+}
 export function exportDataPack(state) {
   const payload = {
     schemaVersion: 1,

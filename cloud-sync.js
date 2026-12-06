@@ -1,0 +1,423 @@
+import { applyCatalogAndTrips, catalogData, tripRecords } from './places.js';
+import {
+  buildCleanShellHtml,
+  markPortableSynced,
+  portable,
+  replacePortableState,
+} from './portable-map.js';
+import { mergeTravelState, STATE_SCHEMA_VERSION } from './state-sync.js';
+import { decryptVault, encryptVault } from './vault-crypto.js';
+
+const TOKEN_KEY = 'travel-map.gh-token';
+const REPO_KEY = 'travel-map.gh-repo';
+const BRANCH_KEY = 'travel-map.gh-branch';
+const PASS_KEY = 'travel-map.vault-pass';
+const DEFAULT_REPO = 'yuhanwong233-cmyk/my-travel-map';
+const DEFAULT_BRANCH = 'gh-pages';
+
+function detectDefaultRepo() {
+  try {
+    const saved = localStorage.getItem(REPO_KEY);
+    if (saved) return saved;
+  } catch { /* ignore */ }
+  if (location.hostname.endsWith('.github.io')) {
+    const owner = location.hostname.replace(/\.github\.io$/, '');
+    const repo = location.pathname.split('/').filter(Boolean)[0];
+    if (owner && repo) return `${owner}/${repo}`;
+  }
+  return DEFAULT_REPO;
+}
+
+function showNotice(text) {
+  const notice = document.querySelector('#export-notice');
+  if (!notice) return;
+  notice.textContent = text;
+  clearTimeout(notice._tripTimer);
+  notice._tripTimer = setTimeout(() => {
+    if (notice.textContent === text) notice.textContent = '';
+  }, 6500);
+}
+
+async function ghRequest(token, path, options = {}) {
+  const res = await fetch(`https://api.github.com${path}`, {
+    ...options,
+    headers: {
+      Accept: 'application/vnd.github+json',
+      Authorization: `Bearer ${token}`,
+      'X-GitHub-Api-Version': '2022-11-28',
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(options.headers ?? {}),
+    },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (res.status === 401) throw new Error('GitHub Token 无效或已过期，请检查后重试');
+    if (res.status === 403) throw new Error('Token 权限不足，请确认已开启该仓库的 Contents (Read and write) 权限');
+    if (res.status === 404) throw new Error('找不到对应仓库或分支，请检查仓库名和 Token 授权范围');
+    throw new Error(data.message || `GitHub 同步失败（HTTP ${res.status}）`);
+  }
+  return data;
+}
+
+async function pushVaultToGitHub({ token, repo, branch, vaultText, cleanIndexHtml }) {
+  const ref = await ghRequest(token, `/repos/${repo}/git/ref/heads/${branch}`);
+  const headSha = ref.object.sha;
+  const commit = await ghRequest(token, `/repos/${repo}/git/commits/${headSha}`);
+  const baseTreeSha = commit.tree.sha;
+
+  const vaultBlob = await ghRequest(token, `/repos/${repo}/git/blobs`, {
+    method: 'POST',
+    body: JSON.stringify({ content: vaultText, encoding: 'utf-8' }),
+  });
+  const treeEntries = [
+    { path: 'vault.enc', mode: '100644', type: 'blob', sha: vaultBlob.sha },
+  ];
+
+  if (cleanIndexHtml) {
+    const htmlBlob = await ghRequest(token, `/repos/${repo}/git/blobs`, {
+      method: 'POST',
+      body: JSON.stringify({ content: cleanIndexHtml, encoding: 'utf-8' }),
+    });
+    treeEntries.push({ path: 'index.html', mode: '100644', type: 'blob', sha: htmlBlob.sha });
+  }
+
+  const tree = await ghRequest(token, `/repos/${repo}/git/trees`, {
+    method: 'POST',
+    body: JSON.stringify({ base_tree: baseTreeSha, tree: treeEntries }),
+  });
+
+  const newCommit = await ghRequest(token, `/repos/${repo}/git/commits`, {
+    method: 'POST',
+    body: JSON.stringify({
+      message: 'sync: update encrypted travel vault',
+      tree: tree.sha,
+      parents: [headSha],
+    }),
+  });
+
+  await ghRequest(token, `/repos/${repo}/git/refs/heads/${branch}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ sha: newCommit.sha }),
+  });
+}
+
+function collectUserVaultPayload() {
+  const currentCatalog = portable?.catalog ?? catalogData;
+  const currentTrips = portable?.trips ?? tripRecords;
+  const currentJournal = portable?.journal ?? {};
+  const userAssets = {};
+  const customArt = [];
+  for (const place of currentCatalog) {
+    for (const item of place.items ?? []) {
+      if (item.art?.startsWith('custom-stickers/') && portable?.assets?.[item.art]) {
+        userAssets[item.art] = portable.assets[item.art];
+        customArt.push(item.art);
+      }
+    }
+  }
+  for (const entry of Object.values(currentJournal)) {
+    for (const photo of entry.photos ?? []) {
+      if (photo.file && !photo.file.startsWith('data:') && portable?.assets?.[photo.file]) {
+        userAssets[photo.file] = portable.assets[photo.file];
+      }
+      if (photo.preview && !photo.preview.startsWith('data:') && portable?.assets?.[photo.preview]) {
+        userAssets[photo.preview] = portable.assets[photo.preview];
+      }
+    }
+    for (const person of entry.people ?? []) {
+      if (person.avatar && !person.avatar.startsWith('data:') && portable?.assets?.[person.avatar]) {
+        userAssets[person.avatar] = portable.assets[person.avatar];
+      }
+    }
+  }
+  const payload = {
+    schemaVersion: STATE_SCHEMA_VERSION,
+    exportedAt: new Date().toISOString(),
+    catalog: structuredClone(currentCatalog),
+    trips: structuredClone(currentTrips),
+    journal: structuredClone(currentJournal),
+    assets: userAssets,
+    art: customArt,
+  };
+  if (portable?.layout) payload.layout = structuredClone(portable.layout);
+  if (portable?.style) payload.style = structuredClone(portable.style);
+  if (typeof portable?.wishesHidden === 'boolean') payload.wishesHidden = portable.wishesHidden;
+  return payload;
+}
+
+export function mountCloudSync({ onVaultLoaded }) {
+  const main = document.querySelector('main');
+  const toolbar = main.querySelector('.map-toolbar');
+  const dataSyncBtn = main.querySelector('#map-data-sync');
+  const exportBtn = main.querySelector('#map-export');
+
+  let sessionPassword = '';
+  let vaultExistsRemote = Boolean(portable?.vaultEncrypted);
+  let lastVaultText = null;
+  let lockOverlay = null;
+
+  // Insert "☁️ 同步上线" button into toolbar
+  const cloudBtn = document.createElement('button');
+  cloudBtn.id = 'map-cloud-sync';
+  cloudBtn.type = 'button';
+  cloudBtn.textContent = '☁️ 同步上线';
+  (dataSyncBtn ?? exportBtn).before(cloudBtn);
+
+  function hydrateDecryptedVault(decrypted, mode = 'replace') {
+    const current = {
+      catalog: portable?.catalog ?? catalogData,
+      trips: portable?.trips ?? tripRecords,
+      journal: portable?.journal ?? {},
+      assets: portable?.assets ?? {},
+      art: portable?.art ?? [],
+      layout: portable?.layout,
+      style: portable?.style,
+      wishesHidden: portable?.wishesHidden,
+    };
+    const merged = mergeTravelState(current, decrypted, mode);
+    applyCatalogAndTrips(merged.catalog, merged.trips);
+    if (portable) {
+      replacePortableState(merged);
+      markPortableSynced();
+    }
+    onVaultLoaded(merged);
+  }
+
+  function showLockScreen(vaultText, hintText = '') {
+    lastVaultText = vaultText;
+    if (lockOverlay) lockOverlay.remove();
+    lockOverlay = document.createElement('div');
+    lockOverlay.className = 'vault-lock-screen';
+    lockOverlay.innerHTML = `
+      <form class="vault-lock-card" novalidate>
+        <div class="vault-lock-icon" aria-hidden="true">🔒</div>
+        <h1>私人旅行地图</h1>
+        <p class="vault-lock-desc">数据已在 GitHub 上端到端加密（AES-256），请输入访问密码解锁查看与编辑。</p>
+        <input class="trip-input vault-pass-input" type="password" autocomplete="current-password" placeholder="输入访问密码" required>
+        <label class="vault-remember">
+          <input type="checkbox" name="remember" checked>
+          <span>在本设备记住密码（下次打开自动解锁）</span>
+        </label>
+        <p class="trip-error" role="alert"></p>
+        <button type="submit" class="trip-submit-btn vault-unlock-btn">解锁地图</button>
+      </form>
+    `;
+    document.body.append(lockOverlay);
+    const form = lockOverlay.querySelector('form');
+    const passInput = lockOverlay.querySelector('.vault-pass-input');
+    const rememberBox = form.elements.remember;
+    const errEl = lockOverlay.querySelector('.trip-error');
+    const unlockBtn = lockOverlay.querySelector('.vault-unlock-btn');
+    if (hintText) errEl.textContent = hintText;
+    requestAnimationFrame(() => passInput.focus());
+
+    form.onsubmit = async event => {
+      event.preventDefault();
+      const pass = passInput.value;
+      if (!pass) { errEl.textContent = '请输入访问密码'; return; }
+      errEl.textContent = '';
+      unlockBtn.disabled = true;
+      unlockBtn.textContent = '正在解密…';
+      try {
+        const decrypted = await decryptVault(vaultText, pass);
+        sessionPassword = pass;
+        try {
+          if (rememberBox.checked) localStorage.setItem(PASS_KEY, pass);
+          else localStorage.removeItem(PASS_KEY);
+        } catch { /* ignore */ }
+        hydrateDecryptedVault(decrypted, 'replace');
+        lockOverlay.remove();
+        lockOverlay = null;
+      } catch (error) {
+        errEl.textContent = error.message || '密码不正确';
+        unlockBtn.disabled = false;
+        unlockBtn.textContent = '解锁地图';
+        passInput.select();
+      }
+    };
+  }
+
+  // Startup check: if hosted on HTTP/HTTPS and vault.enc exists, enforce lock screen
+  async function checkRemoteVaultOnBoot() {
+    if (!portable || !location.protocol.startsWith('http')) return;
+    try {
+      const res = await fetch(`./vault.enc?t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const text = await res.text();
+      if (!text.includes('travel-map-vault')) return;
+      vaultExistsRemote = true;
+      let savedPass = '';
+      try { savedPass = localStorage.getItem(PASS_KEY) || ''; } catch { /* ignore */ }
+      if (savedPass) {
+        try {
+          const decrypted = await decryptVault(text, savedPass);
+          sessionPassword = savedPass;
+          lastVaultText = text;
+          hydrateDecryptedVault(decrypted, 'replace');
+          return;
+        } catch {
+          try { localStorage.removeItem(PASS_KEY); } catch { /* ignore */ }
+          showLockScreen(text, '云端密码已更新，请重新输入新密码');
+          return;
+        }
+      }
+      showLockScreen(text);
+    } catch { /* no remote vault yet */ }
+  }
+  checkRemoteVaultOnBoot();
+
+  // Cloud Sync Dialog
+  const dialog = document.createElement('dialog');
+  dialog.className = 'trip-dialog cloud-sync-dialog';
+  dialog.setAttribute('aria-label', '云端加密同步');
+  dialog.innerHTML = `
+    <form class="trip-form" method="dialog" novalidate>
+      <div class="trip-head">
+        <h2>☁️ 加密同步到线上</h2>
+        <button type="button" class="trip-close" aria-label="关闭">×</button>
+      </div>
+      <div class="trip-body">
+        <div class="cloud-status-pill"></div>
+        <p class="sync-intro">你的所有旅途、照片、评论和自定义图标都会在手机/电脑本地先用 <strong>AES-256</strong> 加密成密文再上传到 GitHub，公开仓库里不会暴露任何私人内容。</p>
+
+        <label>
+          <span class="trip-section-label">地图加密密码（所有设备通用，≥ 4 位）</span>
+          <input class="trip-input" name="vaultPass" type="password" autocomplete="new-password" placeholder="设置或输入你的访问密码">
+        </label>
+
+        <label>
+          <span class="trip-section-label">GitHub Token（仅保存在当前设备，绝不上传）</span>
+          <input class="trip-input" name="ghToken" type="password" autocomplete="off" placeholder="粘贴 github_pat_... 或 ghp_...">
+        </label>
+
+        <details class="trip-custom-details cloud-help">
+          <summary>? 如何创建只授权本仓库的安全 Token（一次性配置）</summary>
+          <ol class="cloud-steps">
+            <li>打开 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub Fine-grained Token 页面</a></li>
+            <li>Repository access 选 <strong>Only select repositories</strong> → 只勾选 <code>my-travel-map</code></li>
+            <li>Permissions → Repository permissions → <strong>Contents</strong> 设为 <strong>Read and write</strong>，生成后粘贴到上方即可</li>
+          </ol>
+        </details>
+
+        <details class="trip-custom-details">
+          <summary>⚙️ 仓库与分支设置（已自动填好）</summary>
+          <div class="trip-custom-grid" style="margin-top:8px">
+            <input class="trip-input" name="ghRepo" type="text" placeholder="owner/repo">
+            <input class="trip-input" name="ghBranch" type="text" placeholder="gh-pages">
+          </div>
+        </details>
+
+        <p class="trip-error" role="alert"></p>
+      </div>
+      <div class="trip-foot cloud-foot">
+        <div class="cloud-foot-left">
+          <button type="button" class="trip-sub-btn" data-action="lock-now" hidden>🔒 锁定</button>
+          <button type="button" class="trip-sub-btn" data-action="clear-token" hidden>清除 Token</button>
+        </div>
+        <div class="cloud-foot-right">
+          <button type="button" class="trip-cancel-btn">取消</button>
+          <button type="submit" class="trip-submit-btn">🔒 加密并同步上线</button>
+        </div>
+      </div>
+    </form>
+  `;
+  main.append(dialog);
+
+  const form = dialog.querySelector('.trip-form');
+  const statusPill = dialog.querySelector('.cloud-status-pill');
+  const passInput = form.elements.vaultPass;
+  const tokenInput = form.elements.ghToken;
+  const repoInput = form.elements.ghRepo;
+  const branchInput = form.elements.ghBranch;
+  const errorEl = dialog.querySelector('.trip-error');
+  const submitBtn = dialog.querySelector('.trip-submit-btn');
+  const lockNowBtn = dialog.querySelector('[data-action="lock-now"]');
+  const clearTokenBtn = dialog.querySelector('[data-action="clear-token"]');
+
+  dialog.querySelector('.trip-close').onclick = () => dialog.close();
+  dialog.querySelector('.trip-cancel-btn').onclick = () => dialog.close();
+
+  function refreshDialogState() {
+    errorEl.textContent = '';
+    statusPill.textContent = vaultExistsRemote
+      ? '🔒 已启用端到端加密（GitHub 仅存 AES-256 密文）'
+      : '🔓 首次同步将自动加密所有数据，并清除线上明文';
+    statusPill.dataset.encrypted = String(vaultExistsRemote);
+    let savedToken = '';
+    let savedBranch = DEFAULT_BRANCH;
+    try {
+      savedToken = localStorage.getItem(TOKEN_KEY) || '';
+      savedBranch = localStorage.getItem(BRANCH_KEY) || DEFAULT_BRANCH;
+    } catch { /* ignore */ }
+    tokenInput.value = savedToken;
+    repoInput.value = detectDefaultRepo();
+    branchInput.value = savedBranch;
+    passInput.value = sessionPassword || '';
+    lockNowBtn.hidden = !vaultExistsRemote || !lastVaultText;
+    clearTokenBtn.hidden = !savedToken;
+  }
+
+  cloudBtn.onclick = () => {
+    refreshDialogState();
+    if (!dialog.open) dialog.showModal();
+  };
+
+  clearTokenBtn.onclick = () => {
+    try { localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ }
+    tokenInput.value = '';
+    clearTokenBtn.hidden = true;
+    showNotice('已清除当前设备保存的 GitHub Token');
+  };
+
+  lockNowBtn.onclick = () => {
+    try { localStorage.removeItem(PASS_KEY); } catch { /* ignore */ }
+    sessionPassword = '';
+    dialog.close();
+    if (lastVaultText) showLockScreen(lastVaultText);
+  };
+
+  form.onsubmit = async event => {
+    event.preventDefault();
+    errorEl.textContent = '';
+    const password = passInput.value;
+    const token = tokenInput.value.trim();
+    const repo = repoInput.value.trim();
+    const branch = branchInput.value.trim() || DEFAULT_BRANCH;
+    if (password.length < 4) { errorEl.textContent = '请设置至少 4 位加密密码'; return; }
+    if (!token) { errorEl.textContent = '请先粘贴 GitHub Token（只存在本机）'; return; }
+    if (!/^[^/\s]+\/[^/\s]+$/.test(repo)) { errorEl.textContent = '仓库格式应为 用户名/仓库名'; return; }
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = '正在加密上传…';
+    try {
+      const payload = collectUserVaultPayload();
+      const vaultText = await encryptVault(payload, password);
+      // On first encryption from online portable HTML, also strip plaintext trips/journal from index.html in the same commit
+      const shouldStripIndex = Boolean(portable && !portable.vaultEncrypted && location.protocol.startsWith('http'));
+      const cleanHtml = shouldStripIndex ? buildCleanShellHtml() : null;
+
+      await pushVaultToGitHub({ token, repo, branch, vaultText, cleanIndexHtml: cleanHtml });
+
+      sessionPassword = password;
+      lastVaultText = vaultText;
+      vaultExistsRemote = true;
+      if (portable) {
+        portable.vaultEncrypted = true;
+        markPortableSynced();
+      }
+      try {
+        localStorage.setItem(TOKEN_KEY, token);
+        localStorage.setItem(REPO_KEY, repo);
+        localStorage.setItem(BRANCH_KEY, branch);
+        localStorage.setItem(PASS_KEY, password);
+      } catch { /* ignore */ }
+      dialog.close();
+      showNotice('✅ 已 AES-256 加密同步到线上！约 20–30 秒后所有设备刷新网址即可看到最新内容');
+    } catch (error) {
+      errorEl.textContent = error.message || '同步失败，请检查网络和 Token 权限';
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = '🔒 加密并同步上线';
+    }
+  };
+}

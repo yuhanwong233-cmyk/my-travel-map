@@ -12,6 +12,7 @@ import projectLayout from './home-layout.json';
 import { createShuttle, rebuildReplay } from './ufo-replay.js';
 import { mountTripCreator } from './trip-creator.js';
 import { mountDataSync } from './data-sync.js';
+import { mountCloudSync } from './cloud-sync.js';
 import './bubble-photos.css';
 import { mountHome } from './home.js';
 import landSource from './data/ne_110m_land.geojson?raw';
@@ -475,6 +476,14 @@ if (!editing) {
     if (imported?.layout) applySnapshot(imported.layout);
     else applySnapshot(portable?.layout ?? projectLayout);
     if (imported?.style) applyStyle(imported.style);
+    if (typeof imported?.wishesHidden === 'boolean') {
+      homepage.wishesHidden = imported.wishesHidden;
+      const btn = document.querySelector('#map-toggle-wishes');
+      if (btn) {
+        btn.setAttribute('aria-pressed', String(imported.wishesHidden));
+        btn.textContent = imported.wishesHidden ? '显示未点亮' : '隐藏未点亮';
+      }
+    }
     window.dispatchEvent(new Event('travel-trips-updated'));
     homepage.syncTrips(openKey);
     draw();
@@ -489,6 +498,11 @@ if (!editing) {
   mountDataSync({
     onStateImported(imported) {
       refreshAfterDataChange(null, imported);
+    },
+  });
+  mountCloudSync({
+    onVaultLoaded(decrypted) {
+      refreshAfterDataChange(null, decrypted);
     },
   });
 }
