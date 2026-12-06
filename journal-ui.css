@@ -23,7 +23,7 @@
 }
 .travel-wall-tools .friend-name { display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;font:inherit }
 .journal-ui .travel-companions :is(.friend-avatar,.friend-initial) { width:36px;height:36px;object-fit:contain }
-.journal-ui .travel-actions { display:grid;grid-template-columns:repeat(4,var(--hit));gap:2px;align-items:center;justify-self:end;align-self:center }
+.journal-ui .travel-actions { display:grid;grid-template-columns:repeat(5,var(--hit));gap:2px;align-items:center;justify-self:end;align-self:center }
 .journal-ui .travel-actions[hidden] { display:none }
 .journal-ui .travel-actions button { display:flex;flex-direction:column;align-items:center;justify-content:center;width:var(--hit);height:48px;gap:1px;border-radius:6px;font-size:var(--caption);line-height:16px;font-weight:400;transition:background-color .15s }
 .journal-ui .travel-actions svg { width:23px;height:23px;stroke-width:1.5 }

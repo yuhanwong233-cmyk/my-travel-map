@@ -86,6 +86,12 @@ export async function exportProjectDataPack(projectRoot) {
         customArt.push(item.art);
       }
     }
+    for (const sub of place.subPlaces ?? []) {
+      if (sub.art?.startsWith('custom-stickers/')) {
+        paths.add(sub.art);
+        customArt.push(sub.art);
+      }
+    }
   }
   for (const entry of Object.values(journal)) {
     for (const p of entry.photos ?? []) {
@@ -195,9 +201,9 @@ export async function importStateToProject(projectRoot, incoming, mode = 'merge'
     }
   }
 
-  // Materialize custom city stickers from incoming assets, or fallback to place-mark.svg if missing
+  // Materialize custom city & sub-place stickers from incoming assets, or fallback to place-mark.svg if missing
   for (const place of merged.catalog) {
-    for (const item of place.items ?? []) {
+    for (const item of [...(place.items ?? []), ...(place.subPlaces ?? [])]) {
       const full = safePublicPath(publicDir, item.art);
       if (full && !(await exists(full)) && incomingAssets[item.art]) {
         const decoded = decodeDataUrl(incomingAssets[item.art]);

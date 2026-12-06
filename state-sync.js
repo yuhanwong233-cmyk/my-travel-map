@@ -98,15 +98,26 @@ function mergeJournalEntry(base = {}, incoming = {}) {
 }
 
 export function mergeTravelState(current, incoming, mode = 'merge') {
-  // Always keep current built-in catalog entries & artwork, plus any custom places from incoming.
+  // Always keep current built-in catalog entries & artwork, plus any custom places and subPlaces from incoming.
   const catalog = structuredClone(current.catalog ?? []);
-  const catalogIds = new Set(catalog.map(p => p.id));
+  const catalogById = new Map(catalog.map(p => [p.id, p]));
   for (const place of incoming.catalog ?? []) {
-    if (!catalogIds.has(place.id)) {
-      catalog.push(structuredClone(place));
-      catalogIds.add(place.id);
+    const existing = catalogById.get(place.id);
+    if (!existing) {
+      const clone = structuredClone(place);
+      catalog.push(clone);
+      catalogById.set(clone.id, clone);
+    } else if (Array.isArray(place.subPlaces)) {
+      if (mode === 'replace') {
+        existing.subPlaces = structuredClone(place.subPlaces);
+      } else {
+        const subMap = new Map((existing.subPlaces ?? []).map(s => [s.id, structuredClone(s)]));
+        for (const sub of place.subPlaces) subMap.set(sub.id, structuredClone(sub));
+        existing.subPlaces = [...subMap.values()];
+      }
     }
   }
+  const catalogIds = new Set(catalogById.keys());
 
   // Merge or replace trips
   let trips;
@@ -125,9 +136,16 @@ export function mergeTravelState(current, incoming, mode = 'merge') {
     trips = [...tripMap.values()];
   }
 
-  // Valid album keys from resulting trips
+  // Valid album keys from resulting trips (including sub-places)
   const validKeys = new Set();
-  for (const t of trips) for (const pid of t.places) validKeys.add(t.id + '--' + pid);
+  for (const t of trips) {
+    for (const pid of t.places) {
+      validKeys.add(t.id + '--' + pid);
+      for (const sub of catalogById.get(pid)?.subPlaces ?? []) {
+        validKeys.add(t.id + '--' + pid + '--' + sub.id);
+      }
+    }
+  }
 
   // Merge or replace journal entries
   const journal = {};

@@ -1,4 +1,4 @@
-import {portable,readJournal} from './portable-map.js';
+import {assetUrl,portable,readJournal} from './portable-map.js';
 import { albums, places, placeLabel } from './places.js';
 import { mountTravelGallery } from './travel-gallery.js';
 import './replay-album.css';
@@ -10,16 +10,18 @@ export function createReplayAlbum(style,timeline) {
   panel.className='replay-album journal-ui';
   panel.innerHTML=`<svg class="replay-paper" aria-hidden="true"><path/></svg>
     <div class="station-heading"><div class="station-title-group"><strong></strong><button type="button" class="station-date-btn" hidden></button><button type="button" class="station-delete-btn" hidden></button></div><button type="button" class="station-close" aria-label="收起相册">×</button></div>
+    <div class="subplaces-bar" hidden></div>
     <div class="station-content"><div class="bp-photos"></div></div>`;
   document.querySelector('main').append(panel);
   const title=panel.querySelector('strong');
   const dateBtn=panel.querySelector('.station-date-btn');
   const deletePlaceBtn=panel.querySelector('.station-delete-btn');
   const close=panel.querySelector('.station-close');
+  const subBar=panel.querySelector('.subplaces-bar');
   const content=panel.querySelector('.station-content');
   const paper=panel.querySelector('.replay-paper path');
   const hud=document.querySelector('.map-hud');
-  let active, playback, anchor, layoutKey, closeTimer, settleTimer, manifest, pause, dismiss, editDate, deletePlace;
+  let active, activeSub=null, playback, anchor, layoutKey, closeTimer, settleTimer, manifest, pause, dismiss, editDate, deletePlace, selectSub, addSub, deleteSub;
   const refit=()=>{if(anchor)position(...anchor);};
   const wall=mountTravelGallery(panel,content,content.firstElementChild,refit);
   new ResizeObserver(refit).observe(panel);
@@ -38,7 +40,7 @@ export function createReplayAlbum(style,timeline) {
 
   function hide(){
     if(!active)return;
-    active=null;anchor=null;layoutKey='';clearTimeout(settleTimer);
+    active=null;activeSub=null;anchor=null;layoutKey='';clearTimeout(settleTimer);
     panel.inert=true;panel.classList.remove('shown');
     wall.closing();
     closeTimer=setTimeout(()=>{panel.close();wall.closed();},180);
@@ -103,35 +105,89 @@ export function createReplayAlbum(style,timeline) {
       ${bottomTail} Q${width*.27} ${height} 13 ${height-3} Q2 ${height-3} 2 ${height-15}
       ${leftTail} Q1 ${height*.2} 2 13 Q2 3 16 2Z`);
   }
-  function show(visit,ship,labels,fromPlayback,edge){
+  function show(visit,ship,labels,fromPlayback,edge,subPlaceId=null){
     anchor=[ship,labels,visit,edge];
-    if(active===visit && playback===fromPlayback){refit();return;}
+    const place=places[visit.placeId];
+    const subs=place?.subPlaces ?? [];
+    const subPlace=subPlaceId ? subs.find(s=>s.id===subPlaceId) ?? null : null;
+    const resolvedSubId=subPlace?.id ?? null;
+    const subSignature=subs.map(s=>s.id+':'+s.art).join(',');
+    if(active===visit && playback===fromPlayback && activeSub===resolvedSubId && subBar.dataset.sig===subSignature){refit();return;}
     clearTimeout(closeTimer);clearTimeout(settleTimer);
     wall.closed();
     active=visit;
+    activeSub=resolvedSubId;
     playback=fromPlayback;
     panel.inert=false;
-    const name=placeLabel(places[visit.placeId]);
-    title.textContent=name;
-    const key=visit.recordId ? visit.recordId+'--'+visit.placeId : visit.placeId;
-    const record=albums[key];
-    const canEditDate=Boolean(record && !playback && (import.meta.env.DEV || portable));
-    dateBtn.hidden=!canEditDate;
-    deletePlaceBtn.hidden=!canEditDate;
-    if(canEditDate){
+    const parentName=placeLabel(place);
+    const displayName=subPlace ? `${parentName} · ${subPlace.name}` : parentName;
+    title.textContent=displayName;
+    const baseKey=visit.recordId ? visit.recordId+'--'+visit.placeId : visit.placeId;
+    const key=subPlace ? baseKey+'--'+subPlace.id : baseKey;
+    const record=albums[baseKey];
+    const writable=Boolean(import.meta.env.DEV || portable);
+    const canEdit=Boolean(record && !playback && writable);
+    dateBtn.hidden=!canEdit || Boolean(subPlace);
+    deletePlaceBtn.hidden=!canEdit;
+    if(canEdit){
       dateBtn.textContent=`${record.year}年${record.month}月 ✎`;
-      dateBtn.setAttribute('aria-label',`更改${name}点亮时间，当前 ${record.year}年${record.month}月`);
+      dateBtn.setAttribute('aria-label',`更改${parentName}点亮时间，当前 ${record.year}年${record.month}月`);
       dateBtn.title='更改点亮时间';
-      dateBtn.onclick=()=>editDate?.({record,placeId:visit.placeId,key});
-      deletePlaceBtn.textContent='取消点亮';
-      deletePlaceBtn.setAttribute('aria-label',`删除错误点亮的地点 ${name}`);
-      deletePlaceBtn.title='删除错误点亮的地点';
-      deletePlaceBtn.onclick=()=>deletePlace?.({record,placeId:visit.placeId,key});
+      dateBtn.onclick=()=>editDate?.({record,placeId:visit.placeId,key:baseKey});
+      if(subPlace){
+        deletePlaceBtn.textContent='删除子地点';
+        deletePlaceBtn.setAttribute('aria-label',`删除子地点 ${subPlace.name}`);
+        deletePlaceBtn.title='删除此二级子地点';
+        deletePlaceBtn.onclick=()=>deleteSub?.({record,parentId:visit.placeId,subPlace,key});
+      } else {
+        deletePlaceBtn.textContent='取消点亮';
+        deletePlaceBtn.setAttribute('aria-label',`删除错误点亮的地点 ${parentName}`);
+        deletePlaceBtn.title='删除错误点亮的地点';
+        deletePlaceBtn.onclick=()=>deletePlace?.({record,placeId:visit.placeId,key:baseKey});
+      }
     } else {
       dateBtn.onclick=null;
       deletePlaceBtn.onclick=null;
     }
-    panel.setAttribute('aria-label',name+'旅行回忆');
+
+    // Sub-place switcher strip (visible when browsing a place that has sub-places or is writable)
+    subBar.dataset.sig=subSignature;
+    const showSubBar=!playback && (subs.length>0 || writable);
+    subBar.hidden=!showSubBar;
+    if(showSubBar){
+      const chips=[];
+      if(subs.length>0){
+        const rootChip=document.createElement('button');
+        rootChip.type='button';rootChip.className='subplace-chip';
+        rootChip.setAttribute('aria-pressed',String(!resolvedSubId));
+        rootChip.textContent=place.name;
+        rootChip.onclick=()=>selectSub?.(null);
+        chips.push(rootChip);
+      }
+      for(const sub of subs){
+        const chip=document.createElement('button');
+        chip.type='button';chip.className='subplace-chip';
+        chip.setAttribute('aria-pressed',String(sub.id===resolvedSubId));
+        const icon=document.createElement('img');
+        icon.src=assetUrl(sub.art || 'place-mark.svg');icon.alt='';
+        const txt=document.createElement('span');txt.textContent=sub.name;
+        chip.append(icon,txt);
+        chip.onclick=()=>selectSub?.(sub.id);
+        chips.push(chip);
+      }
+      if(writable){
+        const addChip=document.createElement('button');
+        addChip.type='button';addChip.className='subplace-chip subplace-add-chip';
+        addChip.textContent='+ 子地点';
+        addChip.onclick=()=>addSub?.({record,parentId:visit.placeId,baseKey});
+        chips.push(addChip);
+      }
+      subBar.replaceChildren(...chips);
+    } else {
+      subBar.replaceChildren();
+    }
+
+    panel.setAttribute('aria-label',displayName+'旅行回忆');
     panel.toggleAttribute('data-playback',playback);
     if(!panel.open)panel.show();
     refit();
@@ -143,6 +199,8 @@ export function createReplayAlbum(style,timeline) {
   }
   return {
     readingTop,load:readJournal,use(data){manifest=data;},show,hide,
-    onRead(handler){pause=handler;},onClose(handler){dismiss=handler;},onEditDate(handler){editDate=handler;},onDeletePlace(handler){deletePlace=handler;},
+    onRead(handler){pause=handler;},onClose(handler){dismiss=handler;},
+    onEditDate(handler){editDate=handler;},onDeletePlace(handler){deletePlace=handler;},
+    onSelectSubPlace(handler){selectSub=handler;},onAddSubPlace(handler){addSub=handler;},onDeleteSubPlace(handler){deleteSub=handler;},
   };
 }

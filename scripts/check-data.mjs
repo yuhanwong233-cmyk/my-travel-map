@@ -27,6 +27,15 @@ for(const p of catalog){
   assert(Array.isArray(p.items),'需要贴纸列表 '+p.id);
   unique(p.items.map(i=>i.id ?? i.art.split('/').pop().split('.')[0]),'地点内贴纸 ID '+p.id);
   for(const item of p.items){assert(item.name);await checkArt(item.art);}
+  if(p.subPlaces){
+    unique(p.subPlaces.map(s=>s.id),'子地点 ID '+p.id);
+    for(const sub of p.subPlaces){
+      assert(slug.test(sub.id) && sub.name,'子地点缺少标识或名称 '+p.id);
+      assert(sub.coords?.length===2 && sub.coords.every(Number.isFinite) &&
+        Math.abs(sub.coords[0])<=180 && Math.abs(sub.coords[1])<=90,'子地点经纬度无效 '+sub.id);
+      if(sub.art)await checkArt(sub.art);
+    }
+  }
 }
 for(const t of records){
   assert(slug.test(t.id) && Number.isInteger(t.year) && t.year>=1 && Number.isInteger(t.month) &&

@@ -63,6 +63,7 @@
 .note-list .note-delete { flex:none;display:grid;place-items:center;margin-left:auto;width:36px;height:36px;color:#655f54 }
 .note-delete svg { width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round }
 
+.bp-photos[data-notes-hidden] .photo-pin { display:none!important }
 .map-party .party-portrait {
   display:inline-grid; place-items:center;
 }

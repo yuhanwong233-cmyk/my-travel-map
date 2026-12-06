@@ -116,6 +116,12 @@ function collectUserVaultPayload() {
         customArt.push(item.art);
       }
     }
+    for (const sub of place.subPlaces ?? []) {
+      if (sub.art?.startsWith('custom-stickers/') && portable?.assets?.[sub.art]) {
+        userAssets[sub.art] = portable.assets[sub.art];
+        customArt.push(sub.art);
+      }
+    }
   }
   for (const entry of Object.values(currentJournal)) {
     for (const photo of entry.photos ?? []) {

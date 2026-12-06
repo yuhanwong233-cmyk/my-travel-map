@@ -984,7 +984,8 @@
       }
     ],
     "region": "澳大利亚",
-    "id": "sydney"
+    "id": "sydney",
+    "subPlaces": []
   },
   {
     "name": "大堡礁",

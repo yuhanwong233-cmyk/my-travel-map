@@ -196,6 +196,12 @@ export function mountDataSync({ onStateImported }) {
               customArt.push(item.art);
             }
           }
+          for (const sub of place.subPlaces ?? []) {
+            if (sub.art?.startsWith('custom-stickers/')) {
+              usedPaths.add(sub.art);
+              customArt.push(sub.art);
+            }
+          }
         }
         for (const entry of Object.values(portable.journal ?? {})) {
           for (const p of entry.photos ?? []) {

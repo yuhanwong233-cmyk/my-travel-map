@@ -122,6 +122,8 @@ const toolPaths={
   trash:'M4.6 7.7q7.1-.5 15.4-.4 M9.6 6.8l.6-2.2 4.3-.2.9 2.4 M6.7 10l.9 9.8q3.7.8 9 .1l1.3-10 M10.2 11.5l.4 5.6 M14.5 11.4l-.3 5.9',
   cancel:'M6.9 6.8q4.5 5 10.5 10.4 M17.5 6.4l-10.6 11',
   done:'M4.9 12.8l4.5 4.6q5.1-5.1 10-11',
+  hideNotes:'M3.5 12.2Q12 5.6 20.5 12.2Q12 18.6 3.5 12.2Z M9.6 12.1a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0 -4.8 0 M4.6 19.1L19.4 4.9',
+  showNotes:'M3.5 12.2Q12 5.6 20.5 12.2Q12 18.6 3.5 12.2Z M9.6 12.1a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0 -4.8 0',
 };
 export function toolIcon(button,icon,caption,label){
   button.setAttribute('aria-label',label);

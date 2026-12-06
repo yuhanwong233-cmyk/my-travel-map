@@ -21,6 +21,9 @@ function syncPlaces() {
   const visited = new Set(tripRecords.flatMap(record=>record.places));
   const destinations = catalogData.map(place=>({
     ...place, bubble:place.bubble ?? [1,-9],
+    subPlaces:(place.subPlaces ?? []).map(sub=>({
+      ...sub, art:sub.art || 'place-mark.svg',
+    })),
     items:(place.items.length ? place.items : [{name:place.name,art:'place-mark.svg'}]).map(item=>({
       ...item,id:item.id ?? item.art.split('/').pop().split('.')[0],
     })),
@@ -41,6 +44,9 @@ function syncPlaces() {
       if(!places[place])throw Error('未知地点 '+place+'，请检查旅行 '+record.id);
       if(!month.places.includes(place))month.places.push(place);
       albums[record.id+'--'+place]=record;
+      for(const sub of places[place].subPlaces ?? []){
+        albums[record.id+'--'+place+'--'+sub.id]=record;
+      }
     }
   }
   trips.splice(0, trips.length, ...months.values());

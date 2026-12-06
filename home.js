@@ -19,7 +19,7 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
   const replaySizes = readReplaySizes();
   let replayPositions = readReplayPositions();
   let beginActorDrag, openDetail = replayAlbum && browsePlace, coveredLabel;
-  let manualVisit = null;
+  let manualVisit = null, activeSubPlaceId = null;
   let stationDock, returnView, travelCamera;
   let previewPlace = null;
   let firstVisit = null;
@@ -122,8 +122,20 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
     zoomReturnAt = zoomTarget !== edge || zoomTravel !== 0 ? performance.now() + 150 : 0;
   }
   const pointers = new Map();
-  let tap = null, hits = [], labels = [];
+  let tap = null, hits = [], labels = [], subPlaceBoxes = [];
   let selectedWish = null, wishArtBoxes = [];
+  const subImages = new Map();
+  function getSubImage(art) {
+    const key = art || 'place-mark.svg';
+    let img = subImages.get(key);
+    if (!img) {
+      img = new Image();
+      img.onload = redraw;
+      img.src = assetUrl(key);
+      subImages.set(key, img);
+    }
+    return img;
+  }
   const wishImages = new Map();
   function loadWishImages() {
     for (const wish of wishPlaces) {
@@ -139,6 +151,8 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
   loadWishImages();
   let wishLabel = null;
   function targetAt(x, y) {
+    const subHit = subPlaceBoxes.findLast(b => Math.abs(x - b.x) <= b.w / 2 && Math.abs(y - b.y) <= b.h / 2);
+    if (subHit) return subHit;
     const ctx = canvas.getContext('2d');
     ctx.save();
     ctx.resetTransform();
@@ -155,7 +169,7 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
   let hover=null;
   function updateCursor(){
     const target=hover && !pointers.size && targetAt(hover.x,hover.y);
-    canvas.toggleAttribute('data-map-link',Boolean(target && (target.wish || openDetail)));
+    canvas.toggleAttribute('data-map-link',Boolean(target && (target.subPlace || target.wish || openDetail)));
   }
   function trackMouse(e){
     if(e.pointerType!=='mouse')return;
@@ -252,6 +266,7 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
   function endReplay(restoreView=true) {
     if(manualVisit)redraw();
     manualVisit = null;
+    activeSubPlaceId = null;
     deferSpin();
     monthHighlighted = false;
     playbackVisible = false;
@@ -313,13 +328,14 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
     const coords = places[id]?.coords;
     if (coords) focusCoords(coords);
   }
-  function browseStation(index,visit) {
+  function browseStation(index,visit,subId=null) {
     if(playing || playbackVisible){
       const original=returnView;
       endReplay(false);
       returnView=original;
     }
     manualVisit=visit;
+    activeSubPlaceId=subId;
     monthHighlighted=true;
     select(index,visit.start);
   }
@@ -629,6 +645,9 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
       if (locationPicker) {
         const coords = screenToGeo?.(x, y);
         if (coords) locationPicker(coords);
+      } else if (target?.subPlace) {
+        activeSubPlaceId = activeSubPlaceId === target.subPlace.id ? null : target.subPlace.id;
+        redraw();
       } else if (target?.wish) {
         if (replayAlbum && (manualVisit || playbackVisible || playing)) leaveForMap();
         const fromLabel = target === wishLabel;
@@ -794,11 +813,163 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
     ctx.restore();
     return layout;
   }
+  function paintSubPlaces(ctx, project, screenScale) {
+    subPlaceBoxes = [];
+    if (!manualVisit || playbackVisible || previewPlace) return;
+    const parent = places[manualVisit.placeId];
+    const subs = parent?.subPlaces;
+    if (!subs?.length || !parent.coords) return;
+    const parentPin = project(parent.coords);
+    if (!parentPin) return;
+    const cosLat = Math.max(0.2, Math.cos(parent.coords[1] * rad));
+    const minRadius = 56 * screenScale;
+    const minGap = 46 * screenScale;
+
+    const nodes = [];
+    subs.forEach((sub, idx) => {
+      const realPin = sub.coords ? project(sub.coords) : parentPin;
+      if (!realPin) return;
+      const dxReal = realPin[0] - parentPin[0];
+      const dyReal = realPin[1] - parentPin[1];
+      const realDist = Math.hypot(dxReal, dyReal);
+      // True geographic compass bearing (east = +x, north = -y)
+      const gdx = (sub.coords[0] - parent.coords[0]) * cosLat;
+      const gdy = -(sub.coords[1] - parent.coords[1]);
+      let angle = Math.hypot(gdx, gdy) > 1e-6
+        ? Math.atan2(gdy, gdx)
+        : (idx / subs.length) * Math.PI * 2 - Math.PI / 2;
+      let x, y, expanded = false;
+      if (realDist < minRadius) {
+        const r = minRadius + Math.min(realDist * 0.65, 22 * screenScale);
+        x = parentPin[0] + Math.cos(angle) * r;
+        y = parentPin[1] + Math.sin(angle) * r;
+        expanded = true;
+      } else {
+        x = realPin[0];
+        y = realPin[1];
+      }
+      nodes.push({ sub, realPin, x, y, angle, expanded });
+    });
+
+    // Gently separate overlapping sibling sub-places while preserving real relative order
+    for (let iter = 0; iter < 5; iter++) {
+      for (let i = 0; i < nodes.length; i++) {
+        for (let j = i + 1; j < nodes.length; j++) {
+          const a = nodes[i], b = nodes[j];
+          let dx = b.x - a.x, dy = b.y - a.y;
+          let d = Math.hypot(dx, dy);
+          if (d < 0.01) { dx = Math.cos(i + 0.7); dy = Math.sin(i + 0.7); d = 1; }
+          if (d < minGap) {
+            const push = (minGap - d) / 2;
+            const ux = dx / d, uy = dy / d;
+            a.x -= ux * push; a.y -= uy * push;
+            b.x += ux * push; b.y += uy * push;
+            a.expanded = true; b.expanded = true;
+          }
+        }
+        // Keep clear of parent center
+        const n = nodes[i];
+        const pdx = n.x - parentPin[0], pdy = n.y - parentPin[1];
+        const pd = Math.hypot(pdx, pdy);
+        if (pd < minRadius * 0.92 && pd > 0.01) {
+          n.x = parentPin[0] + (pdx / pd) * minRadius * 0.92;
+          n.y = parentPin[1] + (pdy / pd) * minRadius * 0.92;
+          n.expanded = true;
+        }
+      }
+    }
+
+    ctx.save();
+    // 1. Subtle hand-drawn dashed leader lines connecting each sub-place to its true geographic spot
+    ctx.strokeStyle = 'rgba(72, 74, 61, 0.52)';
+    ctx.lineWidth = Math.max(1, 1.15 * screenScale);
+    ctx.setLineDash([3 * screenScale, 3.5 * screenScale]);
+    ctx.lineCap = 'round';
+    for (const n of nodes) {
+      ctx.beginPath();
+      ctx.moveTo(n.realPin[0], n.realPin[1]);
+      ctx.lineTo(n.x, n.y);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    // Small true-coordinate anchor dots
+    ctx.fillStyle = '#535749';
+    for (const n of nodes) {
+      ctx.beginPath();
+      ctx.arc(n.realPin[0], n.realPin[1], 2.2 * screenScale, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 2. Sub-place icons and mini hand-drawn label pills
+    ctx.font = '400 ' + Math.round(10.5 * screenScale) + 'px ' + getComputedStyle(document.documentElement).fontFamily;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (const n of nodes) {
+      const selected = n.sub.id === activeSubPlaceId;
+      const edge = (selected ? 34 : 28) * screenScale;
+      const img = getSubImage(n.sub.art);
+      if (selected) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(246, 223, 120, 0.72)';
+        ctx.strokeStyle = '#535749';
+        ctx.lineWidth = 1.2 * screenScale;
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, edge * 0.58, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (img.naturalWidth) {
+        const f = edge / Math.max(img.naturalWidth, img.naturalHeight);
+        const w = img.naturalWidth * f, h = img.naturalHeight * f;
+        ctx.drawImage(img, n.x - w / 2, n.y - h / 2, w, h);
+      } else {
+        ctx.fillStyle = '#f6df78';
+        ctx.strokeStyle = '#35362c';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, 7 * screenScale, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      const label = n.sub.name;
+      const tw = ctx.measureText(label).width;
+      const pillW = tw + 11 * screenScale;
+      const pillH = 16 * screenScale;
+      const py = n.y + edge * 0.54 + pillH * 0.5;
+      const px = n.x - pillW / 2;
+      const r = pillH / 2;
+      ctx.beginPath();
+      ctx.roundRect(px, py - pillH / 2, pillW, pillH, r);
+      ctx.fillStyle = selected ? '#f6df78' : 'rgba(255, 254, 250, 0.94)';
+      ctx.strokeStyle = selected ? '#3f4434' : '#7b7d6e';
+      ctx.lineWidth = 1 * screenScale;
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#24251e';
+      ctx.fillText(label, n.x, py + 0.5);
+
+      const hitW = Math.max(edge + 8, pillW + 4);
+      const hitH = edge + pillH + 10;
+      subPlaceBoxes.push({
+        subPlace: n.sub,
+        parentId: manualVisit.placeId,
+        x: n.x,
+        y: n.y + pillH * 0.3,
+        w: hitW,
+        h: hitH,
+      });
+    }
+    ctx.restore();
+  }
+
   function paintStops(ctx, project, screenScale, bubbleEdgeInk, boxes, focus, wishOpacity,layout,shuttleFrame) {
     stickerBoxes = boxes;
     wishLabel = null;
     labels = [];
     hits = [];
+    subPlaceBoxes = [];
     const scale = screenScale * (labelSizePercent / 100);
     ctx.save();
     ctx.font = labelFont;
@@ -831,6 +1002,7 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
         if (pin[2]>.12) wishLabel = {...selectedWish,x,y,scale:tagScale,side:1,path};
       }
     }
+    paintSubPlaces(ctx, project, screenScale);
     ctx.restore();
     if(hover)updateCursor();
   }
@@ -863,8 +1035,10 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
   }
   function dockStation(id,layout,screenScale,project) {
     const width=canvas.clientWidth, ceiling=replayAlbum.readingTop(), floor=timeline.offsetTop-35;
-    if(stationDock?.id===id && stationDock.width===width && stationDock.ceiling===ceiling && stationDock.floor===floor)return;
-    const place=places[id], label=layout.find(entry=>entry.id===id);
+    const place=places[id];
+    const subCount=(manualVisit && !playbackVisible) ? (place?.subPlaces?.length ?? 0) : 0;
+    if(stationDock?.id===id && stationDock.width===width && stationDock.ceiling===ceiling && stationDock.floor===floor && stationDock.subCount===subCount)return;
+    const label=layout.find(entry=>entry.id===id);
     const scale=screenScale*labelSizePercent/100;
     const ctx=canvas.getContext('2d');
     ctx.save();ctx.font=labelFont;
@@ -878,23 +1052,35 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
     const nx=label ? (label.x-midX)/midX : lonDelta/90;
     const ny=label ? (label.y-midY)/Math.max(1,(floor-ceiling)/2) : (view.latitude-place.coords[1])/90;
     const pixel=86/240*replaySizes.ufo/100*screenScale;
+    // Give extra breathing room around the parent city when sub-places radiate around it.
+    const subInset = subCount ? Math.min(72 * screenScale, Math.min(width, floor - ceiling) * 0.16) : 0;
     // Fit both the label and its UFO inside the reading area, in either mode.
-    const xMin=8+Math.max((half+1)*scale,dx+97*pixel);
-    const xMax=width-8-Math.max((half+1)*scale,-dx+97*pixel);
-    const yMin=ceiling+Math.max(9*scale,dy*scale+99*pixel+5);
-    const yMax=floor-Math.max(9*scale,-dy*scale+8*pixel+5);
+    const xMin=8+subInset+Math.max((half+1)*scale,dx+97*pixel);
+    const xMax=width-8-subInset-Math.max((half+1)*scale,-dx+97*pixel);
+    const yMin=ceiling+subInset+Math.max(9*scale,dy*scale+99*pixel+5);
+    const yMax=floor-subInset-Math.max(9*scale,-dy*scale+8*pixel+5);
     // A long label on a small phone can leave too little room beside it for photos.
     const sideRoom=xMax-xMin-15;
     const horizontal=Math.abs(nx)>Math.abs(ny) && sideRoom>=Math.min(220,width*.60);
     const edge=horizontal ? (nx<0?'left':'right') : (ny>0?'bottom':'top');
-    let x=clamp(midX+clamp(nx,-.6,.6)*midX,xMin,xMax);
-    let y=clamp(midY+clamp(ny,-.6,.6)*(midY-ceiling),yMin,yMax);
+    let x=clamp(midX+clamp(nx,-.6,.6)*midX,Math.min(xMin,xMax),Math.max(xMin,xMax));
+    let y=clamp(midY+clamp(ny,-.6,.6)*(midY-ceiling),Math.min(yMin,yMax),Math.max(yMin,yMax));
     if(horizontal)x=edge==='left' ? xMin : xMax;
     else y=edge==='top' ? yMin : yMax;
     returnView ??= {...view};
-    const zoom=limitZoom(placeFocusZoom), ratio=zoom/view.zoom;
+    let targetZoom = placeFocusZoom;
+    if (subCount) {
+      const cosLat = Math.max(0.2, Math.cos(place.coords[1] * rad));
+      let maxDeg = 0;
+      for (const sub of place.subPlaces) {
+        if (!sub.coords) continue;
+        maxDeg = Math.max(maxDeg, Math.hypot((sub.coords[0] - place.coords[0]) * cosLat, sub.coords[1] - place.coords[1]));
+      }
+      targetZoom = clamp(3.4 / Math.max(maxDeg, 0.55), 2.8, 5.4);
+    }
+    const zoom=limitZoom(targetZoom), ratio=zoom/view.zoom;
     const pose=stationPose({view,project,syncProjection},place.coords,x-dx,y-dy*scale,midX,centerY(),ratio,ratio);
-    stationDock={id,width,ceiling,floor,edge};
+    stationDock={id,width,ceiling,floor,edge,subCount};
     stopMotion();
     flyTo(pose.coords,zoom,pose.panX,pose.panY,540);
   }
@@ -908,17 +1094,27 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
       deferSpin();
     },
     openAlbumKey(albumKey) {
-      const sep = albumKey.indexOf('--');
-      if (sep < 0) return;
-      const recordId = albumKey.slice(0, sep), placeId = albumKey.slice(sep + 2);
+      const parts = albumKey.split('--');
+      if (parts.length < 2) return;
+      const [recordId, placeId, subId = null] = parts;
       for (let i = 0; i < trips.length; i++) {
         const visit = monthVisits(i).find(v => v.recordId === recordId && v.placeId === placeId);
         if (visit) {
-          if (openDetail === browsePlace) browseStation(i, visit);
+          if (openDetail === browsePlace) browseStation(i, visit, subId);
           else { select(i, visit.start); focusPlace(placeId); }
           return;
         }
       }
+    },
+    setActiveSubPlace(subId) {
+      activeSubPlaceId = subId || null;
+      redraw();
+    },
+    focusSubPlaceArea(placeId) {
+      const place = places[placeId];
+      if (!place?.coords) return;
+      stopMotion();
+      flyTo(place.coords, limitZoom(Math.max(view.zoom, 4.2)), 0, 0, 360);
     },
     syncTrips(openKey) {
       endReplay(false);
@@ -969,7 +1165,7 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
       const landed=visit && (visit===firstVisit || elapsed-visit.start>=140 || reduced.matches);
       const reading=visit && elapsed<visit.closeAt && landed;
       if(replayAlbum && (manualVisit || reading))dockStation(visit.placeId,layout,screenScale,project);
-      if(manualVisit){replayAlbum.show(manualVisit,null,layout,false,stationDock.edge);return null;}
+      if(manualVisit){replayAlbum.show(manualVisit,null,layout,false,stationDock.edge,activeSubPlaceId);return null;}
       if (!playbackVisible && !previewPlace) return null;
       const frame=shuttle.frame(project,screenScale,replaySizes,replayPositions,selected,elapsed,reduced.matches,
         playbackVisible ? null : previewPlace,firstVisit);

@@ -14,6 +14,7 @@ import { mountTripCreator } from './trip-creator.js';
 import { mountDataSync } from './data-sync.js';
 import { mountCloudSync } from './cloud-sync.js';
 import { mountAvatarManager } from './avatar-manager.js';
+import { mountSubPlaceManager } from './subplace-manager.js';
 import { applyMemberAvatars } from './journal-data.js';
 import './bubble-photos.css';
 import { mountHome } from './home.js';
@@ -495,6 +496,13 @@ if (!editing) {
     draw();
   }
   mountAvatarManager();
+  mountSubPlaceManager({
+    homepage,
+    replayAlbum,
+    onSubPlaceChanged(openKey) {
+      refreshAfterDataChange(openKey);
+    },
+  });
   mountTripCreator({
     homepage,
     replayAlbum,

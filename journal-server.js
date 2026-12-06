@@ -41,7 +41,12 @@ export function journalPlugin() {
     async function hasAlbum(key) {
       try {
         const records = JSON.parse(await readFile(tripsPath,'utf8'));
-        return records.some(record => record.places.some(place => record.id + '--' + place === key));
+        const catalog = JSON.parse(await readFile(catalogPath,'utf8'));
+        const byId = new Map(catalog.map(p => [p.id, p]));
+        return records.some(record => record.places.some(place => {
+          if (record.id + '--' + place === key) return true;
+          return (byId.get(place)?.subPlaces ?? []).some(sub => record.id + '--' + place + '--' + sub.id === key);
+        }));
       } catch { return false; }
     }
     // Upgrade previously uploaded photos before accepting edits to the journal.
@@ -210,6 +215,61 @@ export function journalPlugin() {
             }
             if (catalogChanged) await saveManifest(catalogPath, catalog);
             await saveManifest(tripsPath, records);
+            return { catalog, trips: records };
+          }
+          if (payload.action === 'add-subplace') {
+            const parentId = String(payload.parentId ?? '');
+            const parent = catalog.find(p => p.id === parentId);
+            if (!parent) invalidImage('未找到对应的父地点');
+            const name = String(payload.name ?? '').trim();
+            const coords = payload.coords;
+            if (!name || !Array.isArray(coords) || coords.length !== 2 ||
+                !coords.every(Number.isFinite) || Math.abs(coords[0]) > 180 || Math.abs(coords[1]) > 90) {
+              invalidImage('子地点需要名称和有效经纬度');
+            }
+            parent.subPlaces ??= [];
+            const subIds = new Set(parent.subPlaces.map(s => s.id));
+            const subId = makeUniqueSlug(payload.id || ('sub-' + Date.now().toString(36)), subIds);
+            let art = 'place-mark.svg';
+            if (typeof payload.artDataUrl === 'string' && payload.artDataUrl.startsWith('data:')) {
+              const match = /^data:image\/[^;,]+;base64,(.+)$/s.exec(payload.artDataUrl);
+              if (!match) invalidImage('自定义图标格式无效');
+              const outDir = join(server.config.publicDir, 'custom-stickers');
+              await mkdir(outDir, { recursive: true });
+              await sharp(Buffer.from(match[1], 'base64'), { limitInputPixels: 50_000_000 })
+                .autoOrient().resize({ width: 384, height: 384, fit: 'inside', withoutEnlargement: true })
+                .webp({ quality: 90 }).toFile(join(outDir, `${parentId}-${subId}.webp`));
+              art = `custom-stickers/${parentId}-${subId}.webp`;
+            } else if (typeof payload.art === 'string' && payload.art && !isAbsolute(payload.art)) {
+              const full = resolve(server.config.publicDir, payload.art);
+              const rel = relative(server.config.publicDir, full);
+              if (rel && !rel.startsWith('..') && !isAbsolute(rel)) {
+                try { if ((await stat(full)).isFile()) art = payload.art; } catch { /* fallback */ }
+              }
+            }
+            const sub = { id: subId, name, coords: [Math.round(coords[0]*1000)/1000, Math.round(coords[1]*1000)/1000], art };
+            parent.subPlaces.push(sub);
+            await saveManifest(catalogPath, catalog);
+            return { subPlace: sub, catalog, trips: records };
+          }
+          if (payload.action === 'delete-subplace') {
+            const parentId = String(payload.parentId ?? '');
+            const subId = String(payload.subId ?? '');
+            const parent = catalog.find(p => p.id === parentId);
+            if (!parent) invalidImage('未找到对应的父地点');
+            parent.subPlaces = (parent.subPlaces ?? []).filter(s => s.id !== subId);
+            const journal = JSON.parse(await readFile(manifest, 'utf8'));
+            let journalChanged = false;
+            const suffix = '--' + parentId + '--' + subId;
+            for (const key of Object.keys(journal)) {
+              if (key.endsWith(suffix)) {
+                delete journal[key];
+                journalChanged = true;
+                await rm(join(root, key), { recursive: true, force: true }).catch(() => {});
+              }
+            }
+            if (journalChanged) await saveManifest(manifest, journal);
+            await saveManifest(catalogPath, catalog);
             return { catalog, trips: records };
           }
           const placeIds = new Set(catalog.map(p=>p.id));

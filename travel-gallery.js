@@ -57,7 +57,7 @@ export function mountTravelGallery(dialog,scroll,gallery,requestFit) {
   dialog.classList.add('journal-ui');
   const tools=document.createElement('header');
   tools.className='travel-wall-tools';tools.dataset.wallTools='';
-  tools.innerHTML='<div class="travel-companions" role="group" aria-label="朋友们"></div><div class="travel-actions"><button data-action="person"></button><button data-action="add"></button><button data-action="comment"></button><button data-action="trash"></button></div><output role="status"></output>';
+  tools.innerHTML='<div class="travel-companions" role="group" aria-label="朋友们"></div><div class="travel-actions"><button data-action="person"></button><button data-action="add"></button><button data-action="comment"></button><button data-action="toggle-notes"></button><button data-action="trash"></button></div><output role="status"></output>';
   scroll.prepend(tools);
   const photoViewport=journalViewport(gallery);
   journalInk(dialog);
@@ -104,7 +104,8 @@ export function mountTravelGallery(dialog,scroll,gallery,requestFit) {
     else companions.removeAttribute('tabindex');
   }
   new ResizeObserver(fitFriends).observe(companions);
-  const [personBtn,addBtn,noteBtn,trashBtn]=actions.children;
+  const [personBtn,addBtn,noteBtn,hideNotesBtn,trashBtn]=actions.children;
+  let notesHidden=false;
   const status=tools.querySelector('output');
   const sheet=document.createElement('dialog');
   sheet.className='journal-sheet';sheet.dataset.wallTools='';
@@ -178,9 +179,12 @@ export function mountTravelGallery(dialog,scroll,gallery,requestFit) {
     toolIcon(addBtn,deleting?'cancel':'add',deleting?'取消':'照片',deleting?'取消删除':'添加照片');
     toolIcon(noteBtn,'comment','评论','评论模式');
     noteBtn.setAttribute('aria-pressed',String(mode==='comment'));
+    toolIcon(hideNotesBtn,notesHidden?'showNotes':'hideNotes',notesHidden?'显评论':'隐评论',notesHidden?'显示照片评论':'隐藏照片评论');
+    hideNotesBtn.setAttribute('aria-pressed',String(notesHidden));
     toolIcon(trashBtn,deleting?'done':'trash',deleting?'确认':'删除',deleting?'删除所选照片':'删除模式');
     for (const button of actions.children) button.disabled=busy;
     noteBtn.disabled=busy || !album.photos.length || mode==='delete';
+    hideNotesBtn.disabled=busy || mode==='delete';
     trashBtn.disabled=busy || !album.photos.length || (mode==='delete' && !selected.size);
     personBtn.disabled=busy || mode==='delete';
     companions.inert=busy;
@@ -191,6 +195,7 @@ export function mountTravelGallery(dialog,scroll,gallery,requestFit) {
       '';
     gallery.toggleAttribute('data-deleting',mode==='delete');
     gallery.toggleAttribute('data-commenting',mode==='comment');
+    gallery.toggleAttribute('data-notes-hidden',notesHidden);
     hint.toggleAttribute('data-visible',mode==='comment');
   }
   function render() {
@@ -226,7 +231,7 @@ export function mountTravelGallery(dialog,scroll,gallery,requestFit) {
       tile.addEventListener('click',e=>{
         if(s.mode || s.busy || e.target.closest('button,.photo-pin,.pin-popup,figcaption'))return;
         if(Date.now()-Number(gallery.dataset.draggedAt || 0)<300)return;
-        lightbox.open(s.album.photos,index,s.album.comments,s.album.authors);
+        lightbox.open(s.album.photos,index,notesHidden?[]:s.album.comments,s.album.authors);
       });
       return tile;
     }));
@@ -385,7 +390,18 @@ export function mountTravelGallery(dialog,scroll,gallery,requestFit) {
     sheet.showModal();
   }
   personBtn.onclick=()=>personSheet();
-  noteBtn.onclick=()=>setMode(current.mode==='comment'?'':'comment');
+  noteBtn.onclick=()=>{
+    if(current.mode!=='comment' && notesHidden){notesHidden=false;}
+    setMode(current.mode==='comment'?'':'comment');
+  };
+  hideNotesBtn.onclick=()=>{
+    notesHidden=!notesHidden;
+    if(notesHidden){
+      pins.close(false);
+      if(current.mode==='comment')current.mode='';
+    }
+    controls();
+  };
   addBtn.onclick=()=>{if(current.mode==='delete')setMode('');else photoSheet();};
   trashBtn.onclick=async()=>{
     const s=current;

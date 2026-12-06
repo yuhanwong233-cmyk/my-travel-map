@@ -46,7 +46,7 @@ export function buildCleanShellHtml() {
   if (!portable || !shell) return null;
   const builtInCatalog = (portable.catalog ?? []).filter(place =>
     (place.items ?? []).every(item => !item.art?.startsWith('custom-stickers/'))
-  );
+  ).map(({ subPlaces: _strip, ...rest }) => rest);
   const builtInArt = new Set(['place-mark.svg', 'replay/ufo.webp', 'icons/wand.webp', 'icons/save.webp']);
   for (const place of builtInCatalog) {
     for (const item of place.items ?? []) if (item.art) builtInArt.add(item.art);
@@ -125,6 +125,7 @@ function serializeMap(template,state) {
   const paths=new Set(state.art);
   for(const place of state.catalog ?? []){
     for(const item of place.items ?? [])if(item.art)paths.add(item.art);
+    for(const sub of place.subPlaces ?? [])if(sub.art)paths.add(sub.art);
   }
   for(const av of Object.values(state.memberAvatars ?? {}))if(av)paths.add(av);
   for(const entry of Object.values(state.journal)){
