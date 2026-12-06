@@ -385,10 +385,11 @@ function paintReplay() {
   screen.clearRect(0,0,width,height);
   screen.drawImage(mapLayer,0,0,width,height);
   const weights = focusWeights, wishOpacity = 1;
-  homepage.paintWishes(screen,project,screenScale,wishOpacity);
+  const iconScale = screenScale * clamp(Math.pow(Math.max(view.zoom, 0.5), 0.62), 0.65, 3.4);
+  homepage.paintWishes(screen,project,iconScale,wishOpacity);
   let lifting = false;
   if (!homepage.cityFocusId) {
-    for (const scene of scenes) if (scene.paint(screen,screenScale,weights)) lifting = true;
+    for (const scene of scenes) if (scene.paint(screen,iconScale,weights)) lifting = true;
   }
   const layout = homepage.layoutStops(screen,project,screenScale,weights);
   const flight = homepage.shuttleFrame(project,screenScale,layout);

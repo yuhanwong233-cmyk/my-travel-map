@@ -844,7 +844,8 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
   let stickerBoxes = [];
   function layoutStops(ctx,project,screenScale,focus) {
     const layout=[];
-    const scale=screenScale*labelSizePercent/100;
+    const zoomLabelFactor = clamp(Math.pow(Math.max(view.zoom, 0.5), 0.32), 0.82, 1.75);
+    const scale=screenScale*zoomLabelFactor*labelSizePercent/100;
     ctx.save();
     ctx.font=labelFont;
     const ordered = Object.entries(places).sort(([a],[b]) => focus[a]-focus[b]);
@@ -873,8 +874,10 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
     const parentPin = project(parent.coords);
     if (!parentPin) return;
     const cosLat = Math.max(0.2, Math.cos(parent.coords[1] * rad));
-    const minRadius = 22 * screenScale;
-    const minGap = 48 * screenScale;
+    const subZoomFactor = clamp(Math.pow(Math.max(view.zoom, 0.5) / 3.6, 0.72), 0.45, 2.4);
+    const subScale = screenScale * subZoomFactor;
+    const minRadius = 22 * subScale;
+    const minGap = 48 * subScale;
 
     const nodes = [];
     subs.forEach((sub, idx) => {
@@ -891,7 +894,7 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
         : (idx / subs.length) * Math.PI * 2 - Math.PI / 2;
       let x, y, expanded = false;
       if (realDist < minRadius) {
-        const r = minRadius + Math.min(realDist * 0.65, 22 * screenScale);
+        const r = minRadius + Math.min(realDist * 0.65, 22 * subScale);
         x = parentPin[0] + Math.cos(angle) * r;
         y = parentPin[1] + Math.sin(angle) * r;
         expanded = true;
@@ -933,8 +936,8 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
     ctx.save();
     // 1. Subtle hand-drawn dashed leader lines connecting each sub-place to its true geographic spot
     ctx.strokeStyle = 'rgba(72, 74, 61, 0.52)';
-    ctx.lineWidth = Math.max(1, 1.15 * screenScale);
-    ctx.setLineDash([3 * screenScale, 3.5 * screenScale]);
+    ctx.lineWidth = Math.max(1, 1.15 * subScale);
+    ctx.setLineDash([3 * subScale, 3.5 * subScale]);
     ctx.lineCap = 'round';
     for (const n of nodes) {
       ctx.beginPath();
@@ -948,23 +951,24 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
     ctx.fillStyle = '#535749';
     for (const n of nodes) {
       ctx.beginPath();
-      ctx.arc(n.realPin[0], n.realPin[1], 2.2 * screenScale, 0, Math.PI * 2);
+      ctx.arc(n.realPin[0], n.realPin[1], Math.max(1.6, 2.2 * subScale), 0, Math.PI * 2);
       ctx.fill();
     }
 
     // 2. Sub-place icons and mini hand-drawn label pills
-    ctx.font = '400 ' + Math.round(10.5 * screenScale) + 'px ' + getComputedStyle(document.documentElement).fontFamily;
+    const fontPx = clamp(Math.round(10.5 * subScale), 9, 17);
+    ctx.font = '400 ' + fontPx + 'px ' + getComputedStyle(document.documentElement).fontFamily;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const n of nodes) {
       const selected = n.sub.id === activeSubPlaceId;
-      const edge = (selected ? 34 : 28) * screenScale;
+      const edge = (selected ? 34 : 28) * subScale;
       const img = getSubImage(n.sub.art);
       if (selected) {
         ctx.save();
         ctx.fillStyle = 'rgba(246, 223, 120, 0.72)';
         ctx.strokeStyle = '#535749';
-        ctx.lineWidth = 1.2 * screenScale;
+        ctx.lineWidth = Math.max(1, 1.2 * subScale);
         ctx.beginPath();
         ctx.arc(n.x, n.y, edge * 0.58, 0, Math.PI * 2);
         ctx.fill();
@@ -980,14 +984,14 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
         ctx.strokeStyle = '#35362c';
         ctx.lineWidth = 1.2;
         ctx.beginPath();
-        ctx.arc(n.x, n.y, 7 * screenScale, 0, Math.PI * 2);
+        ctx.arc(n.x, n.y, 7 * subScale, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       }
       const label = n.sub.name;
       const tw = ctx.measureText(label).width;
-      const pillW = tw + 11 * screenScale;
-      const pillH = 16 * screenScale;
+      const pillW = tw + 11 * subScale;
+      const pillH = Math.max(14, 16 * subScale);
       const py = n.y + edge * 0.54 + pillH * 0.5;
       const px = n.x - pillW / 2;
       const r = pillH / 2;
@@ -995,7 +999,7 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
       ctx.roundRect(px, py - pillH / 2, pillW, pillH, r);
       ctx.fillStyle = selected ? '#f6df78' : 'rgba(255, 254, 250, 0.94)';
       ctx.strokeStyle = selected ? '#3f4434' : '#7b7d6e';
-      ctx.lineWidth = 1 * screenScale;
+      ctx.lineWidth = Math.max(0.85, 1 * subScale);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#24251e';
@@ -1023,7 +1027,8 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
     labels = [];
     hits = [];
     subPlaceBoxes = [];
-    const scale = screenScale * (labelSizePercent / 100);
+    const zoomLabelFactor = clamp(Math.pow(Math.max(view.zoom, 0.5), 0.32), 0.82, 1.75);
+    const scale = screenScale * zoomLabelFactor * (labelSizePercent / 100);
     ctx.save();
     ctx.font = labelFont;
     ctx.lineWidth = .85;
