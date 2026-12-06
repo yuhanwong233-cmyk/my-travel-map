@@ -22,7 +22,7 @@ async function renderPortable(root, bundle) {
   const journal = await json('public/travel-journal/index.json');
   let memberAvatars = {};
   try { memberAvatars = await json('data/avatars.json'); } catch { memberAvatars = {}; }
-  const art = new Set(['place-mark.svg','replay/ufo.webp',...trips.map(trip=>trip.icon).filter(Boolean),...Object.values(memberAvatars).filter(v=>typeof v==='string' && !v.startsWith('data:'))]);
+  const art = new Set(['place-mark.svg','replay/ufo.webp','icons/wand.webp','icons/save.webp',...trips.map(trip=>trip.icon).filter(Boolean),...Object.values(memberAvatars).filter(v=>typeof v==='string' && !v.startsWith('data:'))]);
   for (const place of catalog) for (const item of place.items) art.add(item.art);
   const paths = new Set(art);
   for (const album of Object.values(journal)) {

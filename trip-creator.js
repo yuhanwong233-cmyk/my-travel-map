@@ -56,8 +56,14 @@ export function mountTripCreator({ homepage, replayAlbum, onTripsUpdated }) {
   }
   const addBtn = document.createElement('button');
   addBtn.id = 'map-add-trip';
+  addBtn.className = 'map-icon-btn';
   addBtn.type = 'button';
-  addBtn.textContent = '+ 新增旅途';
+  addBtn.setAttribute('aria-label', '新增旅途');
+  addBtn.title = '新增旅途';
+  const addIcon = document.createElement('img');
+  addIcon.src = assetUrl('icons/wand.webp');
+  addIcon.alt = '';
+  addBtn.append(addIcon);
 
   const moreWrap = document.createElement('div');
   moreWrap.className = 'map-more-wrap';

@@ -1,6 +1,7 @@
 import { applyCatalogAndTrips, catalogData, tripRecords } from './places.js';
 import { memberAvatars } from './journal-data.js';
 import {
+  assetUrl,
   buildCleanShellHtml,
   markPortableSynced,
   portable,
@@ -164,11 +165,17 @@ export function mountCloudSync({ onVaultLoaded }) {
   let lastVaultText = null;
   let lockOverlay = null;
 
-  // Insert "☁️ 同步上线" button into toolbar before "⋯ 更多"
+  // Insert icon-only save button into toolbar before "⋯ 更多"
   const cloudBtn = document.createElement('button');
   cloudBtn.id = 'map-cloud-sync';
+  cloudBtn.className = 'map-icon-btn';
   cloudBtn.type = 'button';
-  cloudBtn.textContent = '☁️ 同步上线';
+  cloudBtn.setAttribute('aria-label', '同步上线');
+  cloudBtn.title = '同步上线';
+  const cloudIcon = document.createElement('img');
+  cloudIcon.src = assetUrl('icons/save.webp');
+  cloudIcon.alt = '';
+  cloudBtn.append(cloudIcon);
   (moreWrap ?? exportBtn).before(cloudBtn);
 
   function hydrateDecryptedVault(decrypted, mode = 'replace') {

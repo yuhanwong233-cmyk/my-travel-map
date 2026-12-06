@@ -36,7 +36,7 @@ if (existingVault) {
       const builtInCatalog = (state.catalog ?? []).filter(place =>
         (place.items ?? []).every(item => !item.art?.startsWith('custom-stickers/'))
       );
-      const builtInArt = new Set(['place-mark.svg', 'replay/ufo.webp']);
+      const builtInArt = new Set(['place-mark.svg', 'replay/ufo.webp', 'icons/wand.webp', 'icons/save.webp']);
       for (const place of builtInCatalog) {
         for (const item of place.items ?? []) if (item.art) builtInArt.add(item.art);
       }

@@ -14,20 +14,28 @@
 .map-toolbar #map-export {
   position: static;
 }
-#map-add-trip {
-  padding: 5px 10px;
-  border: 1.2px solid #5c634f;
+.map-toolbar .map-icon-btn {
+  width: 44px;
+  height: 44px;
+  padding: 2px;
+  border: 0;
   border-radius: 12px;
-  background: #f6df78;
-  color: #2c2d24;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 500;
+  background: transparent;
+  display: grid;
+  place-items: center;
   cursor: pointer;
-  box-shadow: 0 1px 0 rgba(53, 54, 44, .12);
+  transition: transform 160ms cubic-bezier(.22, 1.55, .42, 1);
 }
-#map-add-trip:hover { background: #f3d558; }
-#map-cloud-sync, #map-more-btn {
+.map-toolbar .map-icon-btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 1px 2px rgba(53, 54, 44, .16));
+}
+.map-toolbar .map-icon-btn:hover { transform: scale(1.09); }
+.map-toolbar .map-icon-btn:active { transform: scale(.92); }
+#map-more-btn {
   padding: 5px 9px;
   border: 1px solid #aaa797;
   border-radius: 12px;
@@ -37,7 +45,7 @@
   font-size: 12px;
   cursor: pointer;
 }
-#map-cloud-sync:hover, #map-more-btn:hover { background: #f4f1e4; }
+#map-more-btn:hover { background: #f4f1e4; }
 #map-more-btn[aria-expanded="true"] {
   background: #e8ebd7;
   border-color: #5c6549;
