@@ -25,6 +25,20 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
   let firstVisit = null;
   const wishStyle = readWishStyle();
   let wishPicked, locationPicker = null, wishesHidden = false;
+  let cityFocusHandler = null;
+  function notifyCityFocus() {
+    if (!manualVisit || playbackVisible) {
+      cityFocusHandler?.(null);
+      return;
+    }
+    const baseKey = manualVisit.recordId ? manualVisit.recordId + '--' + manualVisit.placeId : manualVisit.placeId;
+    cityFocusHandler?.({
+      visit: manualVisit,
+      placeId: manualVisit.placeId,
+      baseKey,
+      subId: activeSubPlaceId,
+    });
+  }
   let labelSizePercent = labelSize.initial;
   const labelFont = '300 10.5px ' + getComputedStyle(document.documentElement).fontFamily;
   const track = document.querySelector('.track-done');
@@ -77,7 +91,7 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
   function spin() {
     if (editing || document.hidden || reduced.matches) return;
     if (pointers.size || flight || coast || zoomReturnAt || zoomTarget !== view.zoom ||
-        playing || playbackVisible || previewPlace || coveredLabel ||
+        playing || playbackVisible || manualVisit || previewPlace || coveredLabel ||
         document.querySelector('dialog[open], .year-trigger[aria-expanded="true"]')) {
       deferSpin();
       return;
@@ -277,6 +291,7 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
     syncAlbumMode();
     stationDock=null;
     travelCamera=null;
+    notifyCityFocus();
     if(returnView && restoreView){
       stopMotion();
       flyTo([returnView.longitude,returnView.latitude],returnView.zoom,returnView.panX,returnView.panY,420);
@@ -341,6 +356,7 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
     manualVisit=visit;
     activeSubPlaceId=subId;
     monthHighlighted=true;
+    notifyCityFocus();
     select(index,visit.start);
   }
   function browsePlace(id) {
@@ -362,7 +378,23 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
     select(selected);
     status.textContent = '';
   }
-  replayAlbum?.onClose(()=>{endReplay();redraw();canvas.focus({preventScroll:true});});
+  replayAlbum?.onClose(()=>{
+    if(manualVisit && !playbackVisible && activeSubPlaceId){
+      activeSubPlaceId=null;
+      replayAlbum.hide();
+      notifyCityFocus();
+      redraw();
+      canvas.focus({preventScroll:true});
+      return;
+    }
+    endReplay();redraw();canvas.focus({preventScroll:true});
+  });
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape' && !e.defaultPrevented && manualVisit && !playbackVisible && !activeSubPlaceId && !document.querySelector('dialog[open]')){
+      e.preventDefault();
+      leaveForMap(true);
+    }
+  });
   replayAlbum?.onRead(()=>{if (playing) pauseReplay();});
   if (replayAlbum) timeline.dataset.replayState='browse';
   function advance(now) {
@@ -600,8 +632,15 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
       vx += weight * (dx / dt - vx);
       vy += weight * (dy / dt - vy);
     }
-    if (replayAlbum && (manualVisit || playbackVisible || playing) &&
-        (mode==='rotate' || Math.hypot(panTravelX,panTravelY)>4 || (mode==='pinch' && Math.abs(touchPair().span-pinch.span)>4))) leaveForMap();
+    if (replayAlbum && (playbackVisible || playing) &&
+        (mode==='rotate' || Math.hypot(panTravelX,panTravelY)>4 || (mode==='pinch' && Math.abs(touchPair().span-pinch.span)>4))) {
+      leaveForMap();
+    } else if (replayAlbum && manualVisit && activeSubPlaceId &&
+        (mode==='rotate' || Math.hypot(panTravelX,panTravelY)>4 || (mode==='pinch' && Math.abs(touchPair().span-pinch.span)>4))) {
+      activeSubPlaceId = null;
+      replayAlbum.hide();
+      notifyCityFocus();
+    }
     movedAt = e.timeStamp;
     redraw();
   };
@@ -651,6 +690,7 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
         if (coords) locationPicker(coords);
       } else if (target?.subPlace) {
         activeSubPlaceId = activeSubPlaceId === target.subPlace.id ? null : target.subPlace.id;
+        notifyCityFocus();
         redraw();
       } else if (target?.wish) {
         if (replayAlbum && (manualVisit || playbackVisible || playing)) leaveForMap();
@@ -663,7 +703,13 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
         // A sticker opens the same album, from the same label, as tapping the place name.
         const label=target.placeId ? labels.find(entry=>entry.id===placeId) : target;
         readPlace(placeId,box.left+(label?.x ?? x),box.top+(label?.y ?? y),label);
-      } else if(manualVisit || playbackVisible){
+      } else if(manualVisit && !playbackVisible){
+        if (activeSubPlaceId) {
+          activeSubPlaceId = null;
+          replayAlbum?.hide();
+          notifyCityFocus();
+        }
+      } else if(playbackVisible){
         leaveForMap(true);
       } else {
         const nearest = hits.reduce((best,h)=>{
@@ -688,7 +734,8 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
   canvas.addEventListener('wheel', e => {
     e.preventDefault();
     if (pointers.size) return;
-    if(manualVisit || playbackVisible)leaveForMap();
+    if(playbackVisible)leaveForMap();
+    else if(manualVisit && activeSubPlaceId){activeSubPlaceId=null;replayAlbum?.hide();notifyCityFocus();}
     flight=null; coast=null; vx=vy=0;
     pivot=focusOffset(e.clientX,e.clientY);
     const delta = e.deltaY * (e.deltaMode===1 ? 16 : e.deltaMode===2 ? canvas.clientHeight : 1);
@@ -768,7 +815,7 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
   }
   function paintWishes(ctx,project,screenScale,wishOpacity) {
     wishArtBoxes = [];
-    if (wishesHidden || (playbackVisible && (!replayAlbum || playing)) || previewPlace) return;
+    if (wishesHidden || (manualVisit && !playbackVisible) || (playbackVisible && (!replayAlbum || playing)) || previewPlace) return;
     const edge = 26 * screenScale * wishStyle.sizePercent / 100;
     const ordered = selectedWish ? [...wishPlaces.filter(p => p !== selectedWish.wish),selectedWish.wish] : wishPlaces;
     ctx.save();
@@ -826,8 +873,8 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
     const parentPin = project(parent.coords);
     if (!parentPin) return;
     const cosLat = Math.max(0.2, Math.cos(parent.coords[1] * rad));
-    const minRadius = 56 * screenScale;
-    const minGap = 46 * screenScale;
+    const minRadius = 22 * screenScale;
+    const minGap = 48 * screenScale;
 
     const nodes = [];
     subs.forEach((sub, idx) => {
@@ -959,6 +1006,8 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
       subPlaceBoxes.push({
         subPlace: n.sub,
         parentId: manualVisit.placeId,
+        anchorX: n.x,
+        anchorY: n.y,
         x: n.x,
         y: n.y + pillH * 0.3,
         w: hitW,
@@ -982,18 +1031,20 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
     ctx.strokeStyle = bubbleEdgeInk;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    for (const label of layout) {
-      const {id,pin,x,y,scale,side,dy,half,text}=label;
-      if (pin[2]>.12) hits.push({id,x:pin[0],y:pin[1]});
-      if (id === coveredLabel) continue;
-      let alpha = pin[2] * (.42 + .58*focus[id]);
-      if(shuttleFrame?.flying && shuttleFrame.ship){
-        const {x:sx,y:sy,pixel}=shuttleFrame.ship;
-        const distance=Math.hypot(Math.max(label.l-sx,0,sx-label.r),Math.max(label.t-sy,0,sy-label.b));
-        alpha*=.24+.76*clamp((distance-96*pixel)/(48*pixel),0,1);
+    if (!manualVisit || playbackVisible) {
+      for (const label of layout) {
+        const {id,pin,x,y,scale,side,dy,half,text}=label;
+        if (pin[2]>.12) hits.push({id,x:pin[0],y:pin[1]});
+        if (id === coveredLabel) continue;
+        let alpha = pin[2] * (.42 + .58*focus[id]);
+        if(shuttleFrame?.flying && shuttleFrame.ship){
+          const {x:sx,y:sy,pixel}=shuttleFrame.ship;
+          const distance=Math.hypot(Math.max(label.l-sx,0,sx-label.r),Math.max(label.t-sy,0,sy-label.b));
+          alpha*=.24+.76*clamp((distance-96*pixel)/(48*pixel),0,1);
+        }
+        const path = paintBubble(ctx,text,x,y,scale,side,dy,half,alpha,false);
+        if (pin[2]>.12) labels.push({...label,ink:bubbleEdgeInk,path});
       }
-      const path = paintBubble(ctx,text,x,y,scale,side,dy,half,alpha,false);
-      if (pin[2]>.12) labels.push({...label,ink:bubbleEdgeInk,path});
     }
     if (selectedWish && !wishesHidden && !playbackVisible && !previewPlace) {
       const pin = project(selectedWish.wish.coords);
@@ -1075,14 +1126,23 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
     else y=edge==='top' ? safeYMin : safeYMax;
     returnView ??= {...view};
     let targetZoom = placeFocusZoom;
-    if (subCount) {
-      const cosLat = Math.max(0.2, Math.cos(place.coords[1] * rad));
-      let maxDeg = 0;
-      for (const sub of place.subPlaces) {
-        if (!sub.coords) continue;
-        maxDeg = Math.max(maxDeg, Math.hypot((sub.coords[0] - place.coords[0]) * cosLat, sub.coords[1] - place.coords[1]));
+    if (manualVisit && !playbackVisible) {
+      if (subCount) {
+        const cosLat = Math.max(0.2, Math.cos(place.coords[1] * rad));
+        let maxDeg = 0;
+        for (const sub of place.subPlaces) {
+          if (!sub.coords) continue;
+          maxDeg = Math.max(maxDeg, Math.hypot((sub.coords[0] - place.coords[0]) * cosLat, sub.coords[1] - place.coords[1]));
+        }
+        targetZoom = clamp(3.4 / Math.max(maxDeg, 0.55), 3.0, 5.4);
+      } else {
+        targetZoom = 3.6;
       }
-      targetZoom = clamp(3.4 / Math.max(maxDeg, 0.55), 2.8, 5.4);
+      const zoom = limitZoom(targetZoom);
+      stationDock = { id, width, ceiling, floor, edge, subCount };
+      stopMotion();
+      flyTo(place.coords, zoom, 0, 0, 460);
+      return;
     }
     const zoom=limitZoom(targetZoom);
     // Rotate directly to the destination (no crooked side-spin) and pan gently beside the album bubble.
@@ -1116,8 +1176,15 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
     },
     setActiveSubPlace(subId) {
       activeSubPlaceId = subId || null;
+      notifyCityFocus();
       redraw();
     },
+    setCityFocusHandler(handler) {
+      cityFocusHandler = handler;
+      notifyCityFocus();
+    },
+    get cityFocusId() { return manualVisit && !playbackVisible ? manualVisit.placeId : null; },
+    exitCityFocus() { leaveForMap(true); },
     focusSubPlaceArea(placeId) {
       const place = places[placeId];
       if (!place?.coords) return;
@@ -1173,7 +1240,16 @@ export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, pa
       const landed=visit && (visit===firstVisit || elapsed-visit.start>=140 || reduced.matches);
       const reading=visit && elapsed<visit.closeAt && landed;
       if(replayAlbum && (manualVisit || reading))dockStation(visit.placeId,layout,screenScale,project);
-      if(manualVisit){replayAlbum.show(manualVisit,null,layout,false,stationDock.edge,activeSubPlaceId);return null;}
+      if(manualVisit){
+        if(activeSubPlaceId){
+          const subBox = subPlaceBoxes.find(b => b.subPlace.id === activeSubPlaceId);
+          const subAnchor = subBox ? { x: subBox.anchorX, y: subBox.anchorY, w: subBox.w, h: subBox.h } : null;
+          replayAlbum.show(manualVisit,null,layout,false,stationDock.edge,activeSubPlaceId,subAnchor);
+        } else {
+          replayAlbum.hide();
+        }
+        return null;
+      }
       if (!playbackVisible && !previewPlace) return null;
       const frame=shuttle.frame(project,screenScale,replaySizes,replayPositions,selected,elapsed,reduced.matches,
         playbackVisible ? null : previewPlace,firstVisit);

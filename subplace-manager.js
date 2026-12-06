@@ -1,4 +1,4 @@
-import { allDestinations, applyCatalogAndTrips, catalogData, placeLabel, places, tripRecords } from './places.js';
+import { albums, allDestinations, applyCatalogAndTrips, catalogData, placeLabel, places, tripRecords } from './places.js';
 import { assetUrl, portable, replacePortableState } from './portable-map.js';
 
 const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -83,6 +83,69 @@ export function mountSubPlaceManager({ homepage, replayAlbum, onSubPlaceChanged 
   replayAlbum?.onSelectSubPlace(subId => {
     homepage.setActiveSubPlace(subId);
   });
+
+  // Top-left Level-1 city focus HUD (name, lit date, + sub-place, cancel lighting, back)
+  const cityHud = document.createElement('aside');
+  cityHud.className = 'city-focus-hud';
+  cityHud.setAttribute('aria-label', '当前一级地点');
+  cityHud.hidden = true;
+  cityHud.innerHTML = `
+    <div class="city-hud-bar">
+      <button type="button" class="city-hud-back" aria-label="返回世界地图" title="返回世界地图">←</button>
+      <strong class="city-hud-name"></strong>
+      <button type="button" class="city-hud-date" title="更改点亮时间"></button>
+      <button type="button" class="city-hud-add">+ 子地点</button>
+      <button type="button" class="city-hud-del" title="取消点亮该地点">取消点亮</button>
+    </div>
+    <p class="city-hud-empty" hidden>点「+ 子地点」添加这里的二级打卡点</p>
+  `;
+  main.append(cityHud);
+
+  const hudBackBtn = cityHud.querySelector('.city-hud-back');
+  const hudNameEl = cityHud.querySelector('.city-hud-name');
+  const hudDateBtn = cityHud.querySelector('.city-hud-date');
+  const hudAddBtn = cityHud.querySelector('.city-hud-add');
+  const hudDelBtn = cityHud.querySelector('.city-hud-del');
+  const hudEmptyEl = cityHud.querySelector('.city-hud-empty');
+  let activeCityFocus = null;
+
+  hudBackBtn.onclick = () => homepage.exitCityFocus();
+
+  function syncCityHud(focus) {
+    activeCityFocus = focus;
+    const partyEl = main.querySelector('.map-party');
+    if (!focus) {
+      cityHud.hidden = true;
+      if (partyEl) partyEl.hidden = false;
+      return;
+    }
+    const place = places[focus.placeId];
+    const record = albums[focus.baseKey];
+    if (!place) {
+      cityHud.hidden = true;
+      if (partyEl) partyEl.hidden = false;
+      return;
+    }
+    if (partyEl) partyEl.hidden = true;
+    cityHud.hidden = false;
+    const writable = Boolean(import.meta.env.DEV || portable);
+    hudNameEl.textContent = placeLabel(place);
+    if (record) {
+      hudDateBtn.hidden = false;
+      hudDateBtn.textContent = writable ? `${record.year}年${record.month}月 ✎` : `${record.year}年${record.month}月`;
+      hudDateBtn.disabled = !writable;
+      hudDateBtn.onclick = writable ? () => replayAlbum?.triggerEditDate({ record, placeId: focus.placeId, key: focus.baseKey }) : null;
+    } else {
+      hudDateBtn.hidden = true;
+    }
+    hudAddBtn.hidden = !writable;
+    hudAddBtn.onclick = writable ? () => replayAlbum?.triggerAddSubPlace({ record, parentId: focus.placeId, baseKey: focus.baseKey }) : null;
+    hudDelBtn.hidden = !writable || !record;
+    hudDelBtn.onclick = (writable && record) ? () => replayAlbum?.triggerDeletePlace({ record, placeId: focus.placeId, key: focus.baseKey }) : null;
+    hudEmptyEl.hidden = !writable || (place.subPlaces?.length ?? 0) > 0;
+  }
+
+  homepage.setCityFocusHandler(syncCityHud);
 
   // Coordinate-pick banner for sub-places
   const pickBanner = document.createElement('div');

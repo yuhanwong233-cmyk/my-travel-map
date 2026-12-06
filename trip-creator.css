@@ -836,3 +836,97 @@
   opacity: .5;
   cursor: default;
 }
+
+/* Top-left Level-1 city focus HUD */
+.city-focus-hud {
+  position: absolute;
+  z-index: 4;
+  top: max(14px, env(safe-area-inset-top));
+  left: max(14px, env(safe-area-inset-left));
+  max-width: calc(100% - 76px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+.city-focus-hud[hidden] { display: none; }
+.city-hud-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding: 6px 10px 6px 7px;
+  background: rgba(255, 254, 250, .95);
+  border: 1.4px solid #3f4237;
+  border-radius: 14px 16px 13px 15px / 15px 13px 16px 14px;
+  box-shadow: 0 4px 14px rgba(53, 54, 44, .12);
+}
+.city-hud-back {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid #c5c3b5;
+  background: #faf9f2;
+  color: #35362c;
+  font-size: 14px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+}
+.city-hud-back:hover { background: #f6df78; border-color: #5c6549; }
+.city-hud-name {
+  font-size: 14.5px;
+  font-weight: 500;
+  color: #25261e;
+  white-space: nowrap;
+}
+.city-hud-date {
+  padding: 2px 8px;
+  border: 1px dashed #a8a696;
+  border-radius: 9px;
+  background: #faf9f2;
+  color: #525547;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.city-hud-date:hover:not(:disabled) {
+  background: #f6df78;
+  border-style: solid;
+  border-color: #5c6549;
+  color: #25261e;
+}
+.city-hud-add {
+  padding: 2px 9px;
+  border: 1px solid #5c6549;
+  border-radius: 10px;
+  background: #f6df78;
+  color: #24251d;
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.city-hud-add:hover { background: #f2d24d; }
+.city-hud-del {
+  padding: 2px 7px;
+  border: 1px dashed #d3b2aa;
+  border-radius: 9px;
+  background: #fffefa;
+  color: #a14b3c;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.city-hud-del:hover {
+  background: #fbe9e5;
+  border-style: solid;
+  border-color: #c25542;
+}
+.city-hud-empty {
+  margin: 0;
+  padding: 3px 9px;
+  border-radius: 10px;
+  background: rgba(255, 254, 250, .88);
+  font-size: 11.5px;
+  color: #676a5b;
+}
+.city-hud-empty[hidden] { display: none; }
+.map-party[hidden] { display: none !important; }

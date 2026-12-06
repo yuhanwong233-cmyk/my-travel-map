@@ -387,7 +387,9 @@ function paintReplay() {
   const weights = focusWeights, wishOpacity = 1;
   homepage.paintWishes(screen,project,screenScale,wishOpacity);
   let lifting = false;
-  for (const scene of scenes) if (scene.paint(screen,screenScale,weights)) lifting = true;
+  if (!homepage.cityFocusId) {
+    for (const scene of scenes) if (scene.paint(screen,screenScale,weights)) lifting = true;
+  }
   const layout = homepage.layoutStops(screen,project,screenScale,weights);
   const flight = homepage.shuttleFrame(project,screenScale,layout);
   shuttle.paintTrail(screen,flight);

@@ -45,33 +45,46 @@ export function createReplayAlbum(style,timeline) {
     wall.closing();
     closeTimer=setTimeout(()=>{panel.close();wall.closed();},180);
   }
-  const readingTop=()=>(hud?.getBoundingClientRect().bottom ?? 0)+8;
-  function position(ship,labels,visit,edge) {
-    const w=innerWidth, padding=8, gap=15, limit=timeline.offsetTop-35;
+  const readingTop=()=>{
+    const cityHud=document.querySelector('.city-focus-hud:not([hidden])');
+    const topEl=cityHud || hud;
+    return (topEl?.getBoundingClientRect().bottom ?? 0)+8;
+  };
+  function position(ship,labels,visit,edge,subAnchor=null) {
+    const w=innerWidth, padding=8, gap=14, limit=timeline.offsetTop-35;
     const visible=labels.filter(label=>label.r>0 && label.l<w && label.b>0 && label.t<limit);
-    const label=visible.find(label=>label.id===visit.placeId)
-      ?? visible.find(label=>visit.focusedPlaces.includes(label.id));
-    const x=label?.x ?? ship?.x ?? w/2;
-    const y=label ? (label.t+label.b)/2 : ship?.dockY ?? limit/2;
-    // Keep the destination and the hovering UFO together outside the photo panel.
-    const l=Math.min(label?.l ?? x,ship ? ship.x-97*ship.pixel : x);
-    const r=Math.max(label?.r ?? x,ship ? ship.x+97*ship.pixel : x);
-    const t=Math.min(label?.t ?? y,ship ? ship.dockY-99*ship.pixel-5 : y);
-    const b=Math.max(label?.b ?? y,ship ? ship.dockY+12*ship.pixel+5 : y);
+    const label=subAnchor ? null : (visible.find(label=>label.id===visit.placeId)
+      ?? visible.find(label=>visit.focusedPlaces.includes(label.id)));
+    const x=subAnchor?.x ?? label?.x ?? ship?.x ?? w/2;
+    const y=subAnchor?.y ?? (label ? (label.t+label.b)/2 : ship?.dockY ?? limit/2);
+    // Keep the destination (or sub-place icon) and the hovering UFO outside the photo panel.
+    const l=subAnchor ? x-subAnchor.w/2 : Math.min(label?.l ?? x,ship ? ship.x-97*ship.pixel : x);
+    const r=subAnchor ? x+subAnchor.w/2 : Math.max(label?.r ?? x,ship ? ship.x+97*ship.pixel : x);
+    const t=subAnchor ? y-subAnchor.h/2 : Math.min(label?.t ?? y,ship ? ship.dockY-99*ship.pixel-5 : y);
+    const b=subAnchor ? y+subAnchor.h/2 : Math.max(label?.b ?? y,ship ? ship.dockY+12*ship.pixel+5 : y);
     const ceiling=readingTop();
     const right=w-padding;
-    // The camera chooses once from the incoming label position. Keep the
-    // tail on that edge while the globe turns and as photos finish loading.
+    // The camera chooses once from the incoming label position. For sub-places, pick the largest open side.
     const regions={
       top:['below',padding,Math.max(ceiling,b+gap),right,limit],
       bottom:['above',padding,ceiling,right,Math.min(limit,t-gap)],
       left:['right',Math.max(padding,r+gap),ceiling,right,limit],
       right:['left',padding,ceiling,Math.min(right,l-gap),limit],
     };
-    const [side,x0,y0,x1,y1]=regions[edge];
+    let chosenEdge=edge;
+    if(subAnchor){
+      let bestScore=-1;
+      for(const [k,[,rx0,ry0,rx1,ry1]] of Object.entries(regions)){
+        const rw=Math.min(style.albumMaxWidth,Math.max(0,rx1-rx0));
+        const rh=Math.min(style.albumMaxHeight,Math.max(0,ry1-ry0));
+        const score=(rw>150 && rh>110) ? rw*rh : rw*rh*0.01;
+        if(score>bestScore){bestScore=score;chosenEdge=k;}
+      }
+    }
+    const [side,x0,y0,x1,y1]=regions[chosenEdge];
     const width=Math.min(style.albumMaxWidth,Math.max(0,x1-x0));
     const maxHeight=Math.min(style.albumMaxHeight,Math.max(0,y1-y0));
-    panel.style.visibility=label && width>140 && maxHeight>85 ? '' : 'hidden';
+    panel.style.visibility=(subAnchor || label) && width>140 && maxHeight>85 ? '' : 'hidden';
     const widthChanged=panel.style.width!==width+'px';
     if(widthChanged)panel.style.width=width+'px';
     if(panel.style.maxHeight!==maxHeight+'px')panel.style.maxHeight=maxHeight+'px';
@@ -105,8 +118,8 @@ export function createReplayAlbum(style,timeline) {
       ${bottomTail} Q${width*.27} ${height} 13 ${height-3} Q2 ${height-3} 2 ${height-15}
       ${leftTail} Q1 ${height*.2} 2 13 Q2 3 16 2Z`);
   }
-  function show(visit,ship,labels,fromPlayback,edge,subPlaceId=null){
-    anchor=[ship,labels,visit,edge];
+  function show(visit,ship,labels,fromPlayback,edge,subPlaceId=null,subAnchor=null){
+    anchor=[ship,labels,visit,edge,subAnchor];
     const place=places[visit.placeId];
     const subs=place?.subPlaces ?? [];
     const subPlace=subPlaceId ? subs.find(s=>s.id===subPlaceId) ?? null : null;
@@ -120,7 +133,7 @@ export function createReplayAlbum(style,timeline) {
     playback=fromPlayback;
     panel.inert=false;
     const parentName=placeLabel(place);
-    const displayName=subPlace ? `${parentName} · ${subPlace.name}` : parentName;
+    const displayName=subPlace ? subPlace.name : parentName;
     title.textContent=displayName;
     const baseKey=visit.recordId ? visit.recordId+'--'+visit.placeId : visit.placeId;
     const key=subPlace ? baseKey+'--'+subPlace.id : baseKey;
@@ -150,20 +163,12 @@ export function createReplayAlbum(style,timeline) {
       deletePlaceBtn.onclick=null;
     }
 
-    // Sub-place switcher strip (visible when browsing a place that has sub-places or is writable)
+    // Sub-place switcher strip when viewing a sub-place (switch siblings or add more)
     subBar.dataset.sig=subSignature;
-    const showSubBar=!playback && (subs.length>0 || writable);
+    const showSubBar=!playback && Boolean(subPlace) && subs.length>1;
     subBar.hidden=!showSubBar;
     if(showSubBar){
       const chips=[];
-      if(subs.length>0){
-        const rootChip=document.createElement('button');
-        rootChip.type='button';rootChip.className='subplace-chip';
-        rootChip.setAttribute('aria-pressed',String(!resolvedSubId));
-        rootChip.textContent=place.name;
-        rootChip.onclick=()=>selectSub?.(null);
-        chips.push(rootChip);
-      }
       for(const sub of subs){
         const chip=document.createElement('button');
         chip.type='button';chip.className='subplace-chip';
@@ -174,13 +179,6 @@ export function createReplayAlbum(style,timeline) {
         chip.append(icon,txt);
         chip.onclick=()=>selectSub?.(sub.id);
         chips.push(chip);
-      }
-      if(writable){
-        const addChip=document.createElement('button');
-        addChip.type='button';addChip.className='subplace-chip subplace-add-chip';
-        addChip.textContent='+ 子地点';
-        addChip.onclick=()=>addSub?.({record,parentId:visit.placeId,baseKey});
-        chips.push(addChip);
       }
       subBar.replaceChildren(...chips);
     } else {
@@ -202,5 +200,8 @@ export function createReplayAlbum(style,timeline) {
     onRead(handler){pause=handler;},onClose(handler){dismiss=handler;},
     onEditDate(handler){editDate=handler;},onDeletePlace(handler){deletePlace=handler;},
     onSelectSubPlace(handler){selectSub=handler;},onAddSubPlace(handler){addSub=handler;},onDeleteSubPlace(handler){deleteSub=handler;},
+    triggerEditDate(payload){editDate?.(payload);},
+    triggerDeletePlace(payload){deletePlace?.(payload);},
+    triggerAddSubPlace(payload){addSub?.(payload);},
   };
 }
