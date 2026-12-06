@@ -14,7 +14,7 @@ const placeFocusZoom = 1.5;
 
 
 export function mountHome(canvas, view, home, draw, radius, centerY, shuttle, paintReplay, editing, replayAlbum, syncProjection, screenToGeo) {
-  const maxZoom = editing ? Infinity : placeFocusZoom;
+  const maxZoom = editing ? Infinity : 8;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const replaySizes = readReplaySizes();
   let replayPositions = readReplayPositions();
