@@ -1,4 +1,8 @@
 [
+  { "id": "seed-2022-01-qiandongnan", "year": 2022, "month": 1, "places": ["qiandongnan"], "friends": ["噜妹", "噜噜"] },
+  { "id": "seed-2022-02-kashgar", "year": 2022, "month": 2, "places": ["kashgar"], "friends": ["噜妹", "噜噜"] },
+  { "id": "seed-2022-03-taxkorgan", "year": 2022, "month": 3, "places": ["taxkorgan"], "friends": ["噜妹", "噜噜"] },
+  { "id": "seed-2022-04-huizhou", "year": 2022, "month": 4, "places": ["huizhou"], "friends": ["噜妹", "噜噜"] },
   { "id": "seed-2023-01-kanas", "year": 2023, "month": 1, "places": ["kanas"], "friends": ["噜妹", "噜噜"] },
   { "id": "seed-2023-02-chengdu", "year": 2023, "month": 2, "places": ["chengdu"], "friends": ["噜妹", "噜噜"] },
   { "id": "seed-2023-03-ubud", "year": 2023, "month": 3, "places": ["ubud"], "friends": ["噜妹", "噜噜"] },

@@ -1691,5 +1691,65 @@
     ],
     "region": "中国",
     "id": "shanghai"
+  },
+  {
+    "name": "黔东南",
+    "coords": [
+      107.98,
+      26.58
+    ],
+    "items": [
+      {
+        "name": "苗寨山城梯田",
+        "art": "wishes/machu-picchu.webp"
+      }
+    ],
+    "region": "中国",
+    "id": "qiandongnan"
+  },
+  {
+    "name": "喀什",
+    "coords": [
+      75.99,
+      39.47
+    ],
+    "items": [
+      {
+        "name": "喀什古城拱门",
+        "art": "wishes/samarkand.webp"
+      }
+    ],
+    "region": "中国",
+    "id": "kashgar"
+  },
+  {
+    "name": "塔县",
+    "coords": [
+      75.23,
+      37.77
+    ],
+    "items": [
+      {
+        "name": "帕米尔慕士塔格峰",
+        "art": "wishes/zermatt.webp"
+      }
+    ],
+    "region": "中国",
+    "id": "taxkorgan"
+  },
+  {
+    "name": "惠州",
+    "coords": [
+      114.42,
+      23.11
+    ],
+    "items": [
+      {
+        "name": "双月湾沙滩",
+        "art": "stickers/beach.webp"
+      }
+    ],
+    "region": "中国",
+    "id": "huizhou"
   }
 ]
