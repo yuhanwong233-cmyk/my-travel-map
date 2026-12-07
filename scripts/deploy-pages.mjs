@@ -13,20 +13,29 @@ if (!remoteUrl) throw new Error('未配置 git origin 远程仓库');
 run('npm', ['run', 'check']);
 run('npm', ['run', 'build']);
 
-// Preserve existing encrypted vault.enc from origin/gh-pages so code updates never overwrite user data.
-let existingVault = null;
+// Preserve existing encrypted vault.enc and vault/* media chunks from origin/gh-pages so code updates never overwrite user data.
+let existingVaultFiles = [];
 try {
   execFileSync('git', ['fetch', 'origin', 'gh-pages'], { cwd: root, stdio: 'ignore' });
-  existingVault = execFileSync('git', ['show', 'FETCH_HEAD:vault.enc'], { cwd: root, encoding: 'utf8', maxBuffer: 200 * 1024 * 1024 });
+  const names = execFileSync('git', ['ls-tree', '-r', '--name-only', 'FETCH_HEAD'], {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 20 * 1024 * 1024,
+  })
+    .split(/\r?\n/)
+    .map(s => s.trim())
+    .filter(Boolean);
+  existingVaultFiles = names.filter(p => p === 'vault.enc' || p.startsWith('vault/'));
 } catch {
-  existingVault = null;
+  existingVaultFiles = [];
 }
+const hasExistingVault = existingVaultFiles.includes('vault.enc');
 
 const stage = join(root, 'dist', '.gh-pages');
 await rm(stage, { recursive: true, force: true });
 await mkdir(stage, { recursive: true });
 
-if (existingVault) {
+if (hasExistingVault) {
   // Strip plaintext personal trips/journal from index.html when encrypted vault.enc is active
   let html = await readFile(join(root, 'dist', 'travel-map.html'), 'utf8');
   html = html.replace(
@@ -60,8 +69,19 @@ if (existingVault) {
     }
   );
   await writeFile(join(stage, 'index.html'), html);
-  await writeFile(join(stage, 'vault.enc'), existingVault);
-  console.log('已检测到线上加密数据 vault.enc，自动保留密文并剥离网页明文数据。');
+  for (const relPath of existingVaultFiles) {
+    const buf = execFileSync('git', ['show', `FETCH_HEAD:${relPath}`], {
+      cwd: root,
+      maxBuffer: 200 * 1024 * 1024,
+    });
+    const dest = join(stage, relPath);
+    await mkdir(dirname(dest), { recursive: true });
+    await writeFile(dest, buf);
+  }
+  const mediaCount = existingVaultFiles.filter(p => p.startsWith('vault/')).length;
+  console.log(
+    `已检测到线上加密数据 vault.enc${mediaCount ? ` 及 ${mediaCount} 个加密媒体分片` : ''}，自动保留密文并剥离网页明文数据。`
+  );
 } else {
   await copyFile(join(root, 'dist', 'travel-map.html'), join(stage, 'index.html'));
 }

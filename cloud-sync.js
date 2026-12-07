@@ -5,10 +5,11 @@ import {
   buildCleanShellHtml,
   markPortableSynced,
   portable,
+  recompressPhotoDataUrl,
   replacePortableState,
 } from './portable-map.js';
 import { mergeTravelState, STATE_SCHEMA_VERSION } from './state-sync.js';
-import { decryptVault, encryptVault } from './vault-crypto.js';
+import { base64ToBytes, decryptVault, encryptMediaBlob, encryptVaultV2 } from './vault-crypto.js';
 
 const TOKEN_KEY = 'travel-map.gh-token';
 const REPO_KEY = 'travel-map.gh-repo';
@@ -61,31 +62,159 @@ async function ghRequest(token, path, options = {}) {
   return data;
 }
 
-async function pushVaultToGitHub({ token, repo, branch, vaultText, cleanIndexHtml }) {
+const sessionMediaCache = new Map();
+
+async function fetchVaultMedia(id) {
+  if (sessionMediaCache.has(id)) return sessionMediaCache.get(id);
+  let res = await fetch(`./vault/media/${id}.enc`, { cache: 'force-cache' });
+  if (!res.ok) {
+    res = await fetch(`./vault/media/${id}.enc?r=${Date.now()}`, { cache: 'no-store' });
+  }
+  if (!res.ok) throw new Error(`照片分片加载失败（${id}），请稍后刷新重试`);
+  const buf = await res.arrayBuffer();
+  sessionMediaCache.set(id, buf);
+  return buf;
+}
+
+async function optimizeBloatedPhotos(payload, onStatus) {
+  const entries = Object.entries(payload.journal ?? {});
+  const targets = [];
+  for (const [albumKey, entry] of entries) {
+    for (const photo of entry.photos ?? []) {
+      const ref = photo.file;
+      if (typeof ref !== 'string') continue;
+      if (ref.startsWith('data:image/')) {
+        if (ref.startsWith('data:image/png') || ref.length > 900_000) {
+          targets.push({ albumKey, photo, assetKey: null, src: ref });
+        }
+      } else if (payload.assets?.[ref]?.startsWith('data:image/')) {
+        const src = payload.assets[ref];
+        if (src.startsWith('data:image/png') || src.length > 900_000) {
+          targets.push({ albumKey, photo, assetKey: ref, src });
+        }
+      }
+    }
+  }
+  let optimizedCount = 0;
+  for (let i = 0; i < targets.length; i++) {
+    onStatus?.(`正在优化照片体积 ${i + 1}/${targets.length}…`);
+    const { albumKey, photo, assetKey, src } = targets[i];
+    const next = await recompressPhotoDataUrl(src, 1600, 0.82);
+    if (!next) continue;
+    if (assetKey) {
+      payload.assets[assetKey] = next.file;
+      if (portable?.assets) portable.assets[assetKey] = next.file;
+    } else {
+      photo.file = next.file;
+    }
+    photo.width = next.width;
+    photo.height = next.height;
+    const livePhoto = portable?.journal?.[albumKey]?.photos?.find(p => p.id === photo.id);
+    if (livePhoto) {
+      if (!assetKey) livePhoto.file = next.file;
+      livePhoto.width = next.width;
+      livePhoto.height = next.height;
+    }
+    optimizedCount++;
+  }
+  return optimizedCount;
+}
+
+async function pushVaultV2ToGitHub({
+  token,
+  repo,
+  branch,
+  vaultText,
+  key,
+  mediaMap,
+  canReuseRemoteMedia,
+  cleanIndexHtml,
+  onStatus,
+}) {
+  onStatus?.('正在连接 GitHub…');
   const ref = await ghRequest(token, `/repos/${repo}/git/ref/heads/${branch}`);
   const headSha = ref.object.sha;
   const commit = await ghRequest(token, `/repos/${repo}/git/commits/${headSha}`);
   const baseTreeSha = commit.tree.sha;
+  const existingTree = await ghRequest(token, `/repos/${repo}/git/trees/${baseTreeSha}?recursive=1`);
 
+  const existingMediaShas = new Map();
+  const preservedEntries = [];
+  for (const item of existingTree.tree ?? []) {
+    if (item.type !== 'blob') continue;
+    if (item.path.startsWith('vault/media/')) {
+      existingMediaShas.set(item.path, item.sha);
+      continue;
+    }
+    if (item.path === 'vault.enc' || item.path.startsWith('vault/')) continue;
+    if (cleanIndexHtml && item.path === 'index.html') continue;
+    preservedEntries.push({
+      path: item.path,
+      mode: item.mode || '100644',
+      type: 'blob',
+      sha: item.sha,
+    });
+  }
+
+  const mediaEntries = [];
+  const toUpload = [];
+  let reusedCount = 0;
+  for (const [id, dataUrl] of mediaMap.entries()) {
+    const path = `vault/media/${id}.enc`;
+    if (canReuseRemoteMedia && existingMediaShas.has(path)) {
+      mediaEntries.push({ path, mode: '100644', type: 'blob', sha: existingMediaShas.get(path) });
+      reusedCount++;
+    } else {
+      toUpload.push({ id, path, dataUrl });
+    }
+  }
+
+  let uploadedCount = 0;
+  if (toUpload.length) {
+    let cursor = 0;
+    const concurrency = 3;
+    async function uploadWorker() {
+      while (cursor < toUpload.length) {
+        const item = toUpload[cursor++];
+        onStatus?.(`正在加密上传照片 ${uploadedCount + 1}/${toUpload.length}…`);
+        const base64Cipher = await encryptMediaBlob(item.dataUrl, key);
+        sessionMediaCache.set(item.id, base64ToBytes(base64Cipher).buffer);
+        const blob = await ghRequest(token, `/repos/${repo}/git/blobs`, {
+          method: 'POST',
+          body: JSON.stringify({ content: base64Cipher, encoding: 'base64' }),
+        });
+        mediaEntries.push({ path: item.path, mode: '100644', type: 'blob', sha: blob.sha });
+        uploadedCount++;
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(concurrency, toUpload.length) }, uploadWorker));
+  }
+
+  onStatus?.('正在写入加密索引…');
   const vaultBlob = await ghRequest(token, `/repos/${repo}/git/blobs`, {
     method: 'POST',
     body: JSON.stringify({ content: vaultText, encoding: 'utf-8' }),
   });
-  const treeEntries = [
-    { path: 'vault.enc', mode: '100644', type: 'blob', sha: vaultBlob.sha },
-  ];
 
+  const newEntries = [
+    { path: 'vault.enc', mode: '100644', type: 'blob', sha: vaultBlob.sha },
+    ...mediaEntries,
+  ];
   if (cleanIndexHtml) {
     const htmlBlob = await ghRequest(token, `/repos/${repo}/git/blobs`, {
       method: 'POST',
       body: JSON.stringify({ content: cleanIndexHtml, encoding: 'utf-8' }),
     });
-    treeEntries.push({ path: 'index.html', mode: '100644', type: 'blob', sha: htmlBlob.sha });
+    newEntries.push({ path: 'index.html', mode: '100644', type: 'blob', sha: htmlBlob.sha });
   }
+
+  const treeBody = existingTree.truncated
+    ? { base_tree: baseTreeSha, tree: newEntries }
+    : { tree: [...preservedEntries, ...newEntries] };
 
   const tree = await ghRequest(token, `/repos/${repo}/git/trees`, {
     method: 'POST',
-    body: JSON.stringify({ base_tree: baseTreeSha, tree: treeEntries }),
+    body: JSON.stringify(treeBody),
   });
 
   const newCommit = await ghRequest(token, `/repos/${repo}/git/commits`, {
@@ -101,6 +230,8 @@ async function pushVaultToGitHub({ token, repo, branch, vaultText, cleanIndexHtm
     method: 'PATCH',
     body: JSON.stringify({ sha: newCommit.sha }),
   });
+
+  return { uploadedCount, reusedCount };
 }
 
 function collectUserVaultPayload() {
@@ -167,6 +298,8 @@ export function mountCloudSync({ onVaultLoaded }) {
   const exportBtn = main.querySelector('#map-export');
 
   let sessionPassword = '';
+  let sessionSalt = '';
+  let sessionVaultVersion = 0;
   let vaultExistsRemote = Boolean(portable?.vaultEncrypted);
   let lastVaultText = null;
   let lockOverlay = null;
@@ -241,13 +374,20 @@ export function mountCloudSync({ onVaultLoaded }) {
       unlockBtn.disabled = true;
       unlockBtn.textContent = '正在解密…';
       try {
-        const decrypted = await decryptVault(vaultText, pass);
+        const result = await decryptVault(vaultText, pass, {
+          fetchMedia: fetchVaultMedia,
+          onProgress(done, total) {
+            unlockBtn.textContent = `正在解密照片 ${done}/${total}…`;
+          },
+        });
         sessionPassword = pass;
+        sessionSalt = result.saltBase64;
+        sessionVaultVersion = result.version;
         try {
           if (rememberBox.checked) localStorage.setItem(PASS_KEY, pass);
           else localStorage.removeItem(PASS_KEY);
         } catch { /* ignore */ }
-        hydrateDecryptedVault(decrypted, 'replace');
+        hydrateDecryptedVault(result.data, 'replace');
         lockOverlay.remove();
         lockOverlay = null;
       } catch (error) {
@@ -272,14 +412,27 @@ export function mountCloudSync({ onVaultLoaded }) {
       try { savedPass = localStorage.getItem(PASS_KEY) || ''; } catch { /* ignore */ }
       if (savedPass) {
         try {
-          const decrypted = await decryptVault(text, savedPass);
+          const result = await decryptVault(text, savedPass, {
+            fetchMedia: fetchVaultMedia,
+            onProgress(done, total) {
+              showNotice(`正在加载加密照片 ${done}/${total}…`);
+            },
+          });
           sessionPassword = savedPass;
+          sessionSalt = result.saltBase64;
+          sessionVaultVersion = result.version;
           lastVaultText = text;
-          hydrateDecryptedVault(decrypted, 'replace');
+          hydrateDecryptedVault(result.data, 'replace');
+          const notice = document.querySelector('#export-notice');
+          if (notice?.textContent.startsWith('正在加载加密照片')) notice.textContent = '';
           return;
-        } catch {
-          try { localStorage.removeItem(PASS_KEY); } catch { /* ignore */ }
-          showLockScreen(text, '云端密码已更新，请重新输入新密码');
+        } catch (err) {
+          if (String(err?.message || '').includes('密码不正确')) {
+            try { localStorage.removeItem(PASS_KEY); } catch { /* ignore */ }
+            showLockScreen(text, '云端密码已更新，请重新输入新密码');
+          } else {
+            showLockScreen(text, err?.message || '自动解密失败，请重试');
+          }
           return;
         }
       }
@@ -300,7 +453,7 @@ export function mountCloudSync({ onVaultLoaded }) {
       </div>
       <div class="trip-body">
         <div class="cloud-status-pill"></div>
-        <p class="sync-intro">你的所有旅途、照片、评论和自定义图标都会在手机/电脑本地先用 <strong>AES-256</strong> 加密成密文再上传到 GitHub，公开仓库里不会暴露任何私人内容。</p>
+        <p class="sync-intro">你的所有旅途、照片、评论和自定义图标都会在手机/电脑本地先用 <strong>AES-256</strong> 分片加密再增量上传到 GitHub，公开仓库里不会暴露任何私人内容，照片再多也不会超出单文件限制。</p>
 
         <label>
           <span class="trip-section-label">地图加密密码（所有设备通用，≥ 4 位）</span>
@@ -362,8 +515,8 @@ export function mountCloudSync({ onVaultLoaded }) {
   function refreshDialogState() {
     errorEl.textContent = '';
     statusPill.textContent = vaultExistsRemote
-      ? '🔒 已启用端到端加密（GitHub 仅存 AES-256 密文）'
-      : '🔓 首次同步将自动加密所有数据，并清除线上明文';
+      ? '🔒 已启用端到端分片加密（GitHub 仅存 AES-256 密文）'
+      : '🔓 首次同步将自动分片加密所有数据，并清除线上明文';
     statusPill.dataset.encrypted = String(vaultExistsRemote);
     let savedToken = '';
     let savedBranch = DEFAULT_BRANCH;
@@ -410,17 +563,39 @@ export function mountCloudSync({ onVaultLoaded }) {
     if (!/^[^/\s]+\/[^/\s]+$/.test(repo)) { errorEl.textContent = '仓库格式应为 用户名/仓库名'; return; }
 
     submitBtn.disabled = true;
-    submitBtn.textContent = '正在加密上传…';
+    submitBtn.textContent = '正在准备同步…';
     try {
       const payload = collectUserVaultPayload();
-      const vaultText = await encryptVault(payload, password);
+      const optimized = await optimizeBloatedPhotos(payload, text => {
+        submitBtn.textContent = text;
+      });
+      const canReuseSalt = Boolean(sessionSalt && sessionVaultVersion === 2 && password === sessionPassword);
+      if (!canReuseSalt) sessionMediaCache.clear();
+      submitBtn.textContent = '正在 AES-256 加密…';
+      const { vaultText, saltBase64, key, mediaMap } = await encryptVaultV2(payload, password, {
+        existingSaltBase64: canReuseSalt ? sessionSalt : undefined,
+      });
       // On first encryption from online portable HTML, also strip plaintext trips/journal from index.html in the same commit
       const shouldStripIndex = Boolean(portable && !portable.vaultEncrypted && location.protocol.startsWith('http'));
       const cleanHtml = shouldStripIndex ? buildCleanShellHtml() : null;
 
-      await pushVaultToGitHub({ token, repo, branch, vaultText, cleanIndexHtml: cleanHtml });
+      const { uploadedCount, reusedCount } = await pushVaultV2ToGitHub({
+        token,
+        repo,
+        branch,
+        vaultText,
+        key,
+        mediaMap,
+        canReuseRemoteMedia: canReuseSalt,
+        cleanIndexHtml: cleanHtml,
+        onStatus(text) {
+          submitBtn.textContent = text;
+        },
+      });
 
       sessionPassword = password;
+      sessionSalt = saltBase64;
+      sessionVaultVersion = 2;
       lastVaultText = vaultText;
       vaultExistsRemote = true;
       if (portable) {
@@ -434,7 +609,12 @@ export function mountCloudSync({ onVaultLoaded }) {
         localStorage.setItem(PASS_KEY, password);
       } catch { /* ignore */ }
       dialog.close();
-      showNotice('✅ 已 AES-256 加密同步到线上！约 20–30 秒后所有设备刷新网址即可看到最新内容');
+      const extra = [];
+      if (optimized) extra.push(`已压缩 ${optimized} 张大图`);
+      if (uploadedCount || reusedCount) {
+        extra.push(`本次上传 ${uploadedCount} 个分片${reusedCount ? `，跳过 ${reusedCount} 个已有分片` : ''}`);
+      }
+      showNotice(`✅ 已 AES-256 加密同步到线上${extra.length ? `（${extra.join('；')}）` : ''}！约 20–30 秒后生效`);
     } catch (error) {
       errorEl.textContent = error.message || '同步失败，请检查网络和 Token 权限';
     } finally {

@@ -99,16 +99,68 @@ export function exportDataPack(state) {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
+let webpEncodeSupported = null;
+function canEncodeWebp() {
+  if (webpEncodeSupported !== null) return webpEncodeSupported;
+  try {
+    const probe = document.createElement('canvas');
+    probe.width = probe.height = 1;
+    webpEncodeSupported = probe.toDataURL('image/webp').startsWith('data:image/webp');
+  } catch {
+    webpEncodeSupported = false;
+  }
+  return webpEncodeSupported;
+}
+
+function encodeCanvasImage(canvas, keepAlpha, quality = 0.82) {
+  if (canEncodeWebp()) return canvas.toDataURL('image/webp', quality);
+  if (keepAlpha) return canvas.toDataURL('image/png');
+  return canvas.toDataURL('image/jpeg', quality);
+}
+
+export async function recompressPhotoDataUrl(dataUrl, maxEdge = 1600, quality = 0.82) {
+  if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) return null;
+  const img = new Image();
+  const loaded = await new Promise(resolve => {
+    img.onload = () => resolve(true);
+    img.onerror = () => resolve(false);
+    img.src = dataUrl;
+  });
+  if (!loaded || !img.naturalWidth || !img.naturalHeight) return null;
+  const scale = Math.min(1, maxEdge / Math.max(img.naturalWidth, img.naturalHeight));
+  const width = Math.max(1, Math.round(img.naturalWidth * scale));
+  const height = Math.max(1, Math.round(img.naturalHeight * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!canEncodeWebp()) {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+  }
+  ctx.drawImage(img, 0, 0, width, height);
+  const next = encodeCanvasImage(canvas, false, quality);
+  if (!next || next.length >= dataUrl.length) return null;
+  return { file: next, width, height };
+}
+
 async function imageAsset(file,edge) {
   if(!file?.size)throw Error('请选择图片');
   const bitmap=await createImageBitmap(file);
   try {
-    const scale=Math.min(1,edge/Math.max(bitmap.width,bitmap.height));
+    const isPhoto = edge > 512;
+    const targetEdge = isPhoto ? Math.min(edge, 1600) : edge;
+    const scale=Math.min(1,targetEdge/Math.max(bitmap.width,bitmap.height));
     const canvas=document.createElement('canvas');
     canvas.width=Math.max(1,Math.round(bitmap.width*scale));
     canvas.height=Math.max(1,Math.round(bitmap.height*scale));
-    canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);
-    return {file:canvas.toDataURL('image/webp',0.88),width:canvas.width,height:canvas.height};
+    const ctx=canvas.getContext('2d');
+    if(isPhoto && !canEncodeWebp()){
+      ctx.fillStyle='#ffffff';
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+    }
+    ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+    return {file:encodeCanvasImage(canvas,!isPhoto,isPhoto?0.82:0.88),width:canvas.width,height:canvas.height};
   } finally {bitmap.close();}
 }
 export function writePortableEntry(id,form) {
