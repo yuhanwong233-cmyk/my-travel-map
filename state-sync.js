@@ -28,6 +28,7 @@ export function extractStateFromText(text, filename = '') {
     style: raw.style ?? undefined,
     wishesHidden: typeof raw.wishesHidden === 'boolean' ? raw.wishesHidden : undefined,
     memberAvatars: raw.memberAvatars && typeof raw.memberAvatars === 'object' ? raw.memberAvatars : undefined,
+    appliedSeeds: Array.isArray(raw.appliedSeeds) ? raw.appliedSeeds : undefined,
   };
 }
 
@@ -107,13 +108,18 @@ export function mergeTravelState(current, incoming, mode = 'merge') {
       const clone = structuredClone(place);
       catalog.push(clone);
       catalogById.set(clone.id, clone);
-    } else if (Array.isArray(place.subPlaces)) {
-      if (mode === 'replace') {
-        existing.subPlaces = structuredClone(place.subPlaces);
-      } else {
-        const subMap = new Map((existing.subPlaces ?? []).map(s => [s.id, structuredClone(s)]));
-        for (const sub of place.subPlaces) subMap.set(sub.id, structuredClone(sub));
-        existing.subPlaces = [...subMap.values()];
+    } else {
+      if (mode === 'replace' && Array.isArray(place.items) && place.items.length) {
+        existing.items = structuredClone(place.items);
+      }
+      if (Array.isArray(place.subPlaces)) {
+        if (mode === 'replace') {
+          existing.subPlaces = structuredClone(place.subPlaces);
+        } else {
+          const subMap = new Map((existing.subPlaces ?? []).map(s => [s.id, structuredClone(s)]));
+          for (const sub of place.subPlaces) subMap.set(sub.id, structuredClone(sub));
+          existing.subPlaces = [...subMap.values()];
+        }
       }
     }
   }
@@ -190,5 +196,7 @@ export function mergeTravelState(current, incoming, mode = 'merge') {
   if (incoming.layout ?? current.layout) merged.layout = structuredClone(incoming.layout ?? current.layout);
   if (incoming.style ?? current.style) merged.style = structuredClone(incoming.style ?? current.style);
   if (typeof (incoming.wishesHidden ?? current.wishesHidden) === 'boolean') merged.wishesHidden = incoming.wishesHidden ?? current.wishesHidden;
+  const seeds = [...new Set([...(current.appliedSeeds ?? []), ...(incoming.appliedSeeds ?? [])])];
+  if (seeds.length) merged.appliedSeeds = seeds;
   return merged;
 }

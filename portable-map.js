@@ -34,7 +34,7 @@ export function savePortableTrips(catalog,trips) {
 }
 export function replacePortableState(nextState) {
   if (!portable) return;
-  for (const key of ['schemaVersion','exportedAt','catalog','trips','journal','assets','art','layout','style','wishesHidden','memberAvatars']) {
+  for (const key of ['schemaVersion','exportedAt','catalog','trips','journal','assets','art','layout','style','wishesHidden','memberAvatars','appliedSeeds']) {
     if (nextState[key] !== undefined) portable[key] = structuredClone(nextState[key]);
   }
   markChanged();
@@ -85,6 +85,7 @@ export function exportDataPack(state) {
     assets: state.assets ?? {},
     art: state.art ?? [],
     ...(state.memberAvatars ? { memberAvatars: state.memberAvatars } : {}),
+    ...(state.appliedSeeds?.length ? { appliedSeeds: state.appliedSeeds } : {}),
     ...(state.layout ? { layout: state.layout } : {}),
     ...(state.style ? { style: state.style } : {}),
   };

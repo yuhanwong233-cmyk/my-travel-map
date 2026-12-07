@@ -1196,5 +1196,320 @@
     ],
     "region": "加拿大",
     "id": "churchill"
+  },
+  {
+    "name": "澳门",
+    "coords": [
+      113.54,
+      22.19
+    ],
+    "items": [
+      {
+        "name": "葡式蛋挞",
+        "art": "wishes/lisbon-pastel.webp"
+      }
+    ],
+    "region": "中国",
+    "id": "macau"
+  },
+  {
+    "name": "曼谷",
+    "coords": [
+      100.5,
+      13.76
+    ],
+    "items": [
+      {
+        "name": "曼谷佛塔",
+        "art": "wishes/bagan.webp"
+      }
+    ],
+    "region": "泰国",
+    "id": "bangkok"
+  },
+  {
+    "name": "南京",
+    "coords": [
+      118.8,
+      32.06
+    ],
+    "items": [
+      {
+        "name": "南京明城墙",
+        "art": "wishes/beijing.webp"
+      }
+    ],
+    "region": "中国",
+    "id": "nanjing"
+  },
+  {
+    "name": "万宁",
+    "coords": [
+      110.39,
+      18.8
+    ],
+    "items": [
+      {
+        "name": "日月湾沙滩",
+        "art": "stickers/beach.webp"
+      }
+    ],
+    "region": "中国",
+    "id": "wanning"
+  },
+  {
+    "name": "西双版纳",
+    "coords": [
+      100.8,
+      22.01
+    ],
+    "items": [
+      {
+        "name": "野象谷大象",
+        "art": "wishes/amboseli.webp"
+      }
+    ],
+    "region": "中国",
+    "id": "xishuangbanna"
+  },
+  {
+    "name": "天津",
+    "coords": [
+      117.2,
+      39.08
+    ],
+    "items": [
+      {
+        "name": "五大道洋楼",
+        "art": "stickers/victorian-street.webp"
+      }
+    ],
+    "region": "中国",
+    "id": "tianjin"
+  },
+  {
+    "name": "长白山",
+    "coords": [
+      128.05,
+      42
+    ],
+    "items": [
+      {
+        "name": "长白山天池冰雪",
+        "art": "wishes/baikal.webp"
+      }
+    ],
+    "region": "中国",
+    "id": "changbaishan"
+  },
+  {
+    "name": "赤峰",
+    "coords": [
+      118.89,
+      42.26
+    ],
+    "items": [
+      {
+        "name": "玉龙沙湖双峰驼",
+        "art": "wishes/gobi.webp"
+      }
+    ],
+    "region": "中国",
+    "id": "chifeng"
+  },
+  {
+    "name": "安吉",
+    "coords": [
+      119.68,
+      30.64
+    ],
+    "items": [
+      {
+        "name": "安吉白茶",
+        "art": "wishes/ella.webp"
+      }
+    ],
+    "region": "中国",
+    "id": "anji"
+  },
+  {
+    "name": "稻城亚丁",
+    "coords": [
+      100.3,
+      28.45
+    ],
+    "items": [
+      {
+        "name": "亚丁雪峰",
+        "art": "wishes/zermatt.webp"
+      }
+    ],
+    "region": "中国",
+    "id": "daocheng-yading"
+  },
+  {
+    "name": "三亚",
+    "coords": [
+      109.51,
+      18.25
+    ],
+    "items": [
+      {
+        "name": "三亚椰风",
+        "art": "wishes/praslin.webp"
+      }
+    ],
+    "region": "中国",
+    "id": "sanya"
+  },
+  {
+    "name": "禾木",
+    "coords": [
+      87.44,
+      48.57
+    ],
+    "items": [
+      {
+        "name": "禾木小木屋",
+        "art": "wishes/lofoten.webp"
+      }
+    ],
+    "region": "中国",
+    "id": "hemu"
+  },
+  {
+    "name": "丽江",
+    "coords": [
+      100.23,
+      26.87
+    ],
+    "items": [
+      {
+        "name": "丽江古城灯笼",
+        "art": "wishes/hoian.webp"
+      }
+    ],
+    "region": "中国",
+    "id": "lijiang"
+  },
+  {
+    "name": "布拉格",
+    "coords": [
+      14.44,
+      50.08
+    ],
+    "items": [
+      {
+        "name": "布拉格教堂尖塔",
+        "art": "stickers/church.webp"
+      }
+    ],
+    "region": "捷克",
+    "id": "prague"
+  },
+  {
+    "name": "维也纳",
+    "coords": [
+      16.37,
+      48.21
+    ],
+    "items": [
+      {
+        "name": "音乐之都手风琴",
+        "art": "wishes/buenos-aires.webp"
+      }
+    ],
+    "region": "奥地利",
+    "id": "vienna"
+  },
+  {
+    "name": "杭州",
+    "coords": [
+      120.15,
+      30.27
+    ],
+    "items": [
+      {
+        "name": "西湖泛舟",
+        "art": "wishes/guilin.webp"
+      }
+    ],
+    "region": "中国",
+    "id": "hangzhou"
+  },
+  {
+    "name": "大理",
+    "coords": [
+      100.23,
+      25.6
+    ],
+    "items": [
+      {
+        "name": "苍山洱海小舟",
+        "art": "wishes/banff.webp"
+      }
+    ],
+    "region": "中国",
+    "id": "dali"
+  },
+  {
+    "name": "大阪",
+    "coords": [
+      135.5,
+      34.69
+    ],
+    "items": [
+      {
+        "name": "大阪港码头",
+        "art": "stickers/pier.webp"
+      }
+    ],
+    "region": "日本",
+    "id": "osaka"
+  },
+  {
+    "name": "京都",
+    "coords": [
+      135.77,
+      35.01
+    ],
+    "items": [
+      {
+        "name": "祇园古灯笼",
+        "art": "wishes/hoian.webp"
+      }
+    ],
+    "region": "日本",
+    "id": "kyoto"
+  },
+  {
+    "name": "东京",
+    "coords": [
+      139.69,
+      35.69
+    ],
+    "items": [
+      {
+        "name": "东京铁塔",
+        "art": "wishes/paris.webp"
+      }
+    ],
+    "region": "日本",
+    "id": "tokyo"
+  },
+  {
+    "name": "郴州",
+    "coords": [
+      113.01,
+      25.77
+    ],
+    "items": [
+      {
+        "name": "高椅岭丹霞",
+        "art": "wishes/wadi-rum.webp"
+      }
+    ],
+    "region": "中国",
+    "id": "chenzhou"
   }
 ]

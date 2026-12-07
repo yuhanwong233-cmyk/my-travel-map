@@ -10,6 +10,7 @@ import {
 } from './portable-map.js';
 import { mergeTravelState, STATE_SCHEMA_VERSION } from './state-sync.js';
 import { base64ToBytes, decryptVault, encryptMediaBlob, encryptVaultV2 } from './vault-crypto.js';
+import seedBatches from './data/seed-batches.json';
 
 const TOKEN_KEY = 'travel-map.gh-token';
 const REPO_KEY = 'travel-map.gh-repo';
@@ -289,6 +290,9 @@ function collectUserVaultPayload() {
   if (portable?.layout) payload.layout = structuredClone(portable.layout);
   if (portable?.style) payload.style = structuredClone(portable.style);
   if (typeof portable?.wishesHidden === 'boolean') payload.wishesHidden = portable.wishesHidden;
+  if (Array.isArray(portable?.appliedSeeds) && portable.appliedSeeds.length) {
+    payload.appliedSeeds = [...new Set(portable.appliedSeeds)];
+  }
   return payload;
 }
 
@@ -328,14 +332,45 @@ export function mountCloudSync({ onVaultLoaded }) {
       style: portable?.style,
       wishesHidden: portable?.wishesHidden,
       memberAvatars: portable?.memberAvatars ?? memberAvatars,
+      appliedSeeds: portable?.appliedSeeds ?? [],
     };
     const merged = mergeTravelState(current, decrypted, mode);
+    const appliedSeeds = new Set(merged.appliedSeeds ?? []);
+    const catalogById = new Map((merged.catalog ?? []).map(p => [p.id, p]));
+    const litIds = new Set();
+    const litNames = new Set();
+    for (const t of merged.trips ?? []) {
+      for (const pid of t.places ?? []) {
+        litIds.add(pid);
+        const name = catalogById.get(pid)?.name;
+        if (name) litNames.add(name);
+      }
+    }
+    let seededCount = 0;
+    for (const batch of seedBatches) {
+      if (!batch?.id || appliedSeeds.has(batch.id)) continue;
+      for (const seedTrip of batch.trips ?? []) {
+        const pid = seedTrip.places?.[0];
+        const place = catalogById.get(pid);
+        if (!place || litIds.has(pid) || litNames.has(place.name)) continue;
+        merged.trips.push(structuredClone(seedTrip));
+        litIds.add(pid);
+        litNames.add(place.name);
+        seededCount++;
+      }
+      appliedSeeds.add(batch.id);
+    }
+    if (appliedSeeds.size) merged.appliedSeeds = [...appliedSeeds];
+
     applyCatalogAndTrips(merged.catalog, merged.trips);
     if (portable) {
       replacePortableState(merged);
       markPortableSynced();
     }
     onVaultLoaded(merged);
+    if (seededCount > 0) {
+      showNotice(`✨ 已自动点亮新增的 ${seededCount} 个一级地点，改完日期后点右下角保存同步即可`);
+    }
   }
 
   function showLockScreen(vaultText, hintText = '') {

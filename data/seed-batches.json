@@ -1,0 +1,28 @@
+[
+  {
+    "id": "batch-2026-12-21places",
+    "trips": [
+      { "id": "seed-2024-01-macau", "year": 2024, "month": 1, "places": ["macau"], "friends": ["噜妹", "噜噜"] },
+      { "id": "seed-2024-02-bangkok", "year": 2024, "month": 2, "places": ["bangkok"], "friends": ["噜妹", "噜噜"] },
+      { "id": "seed-2024-03-nanjing", "year": 2024, "month": 3, "places": ["nanjing"], "friends": ["噜妹", "噜噜"] },
+      { "id": "seed-2024-04-wanning", "year": 2024, "month": 4, "places": ["wanning"], "friends": ["噜妹", "噜噜"] },
+      { "id": "seed-2024-05-xishuangbanna", "year": 2024, "month": 5, "places": ["xishuangbanna"], "friends": ["噜妹", "噜噜"] },
+      { "id": "seed-2024-06-tianjin", "year": 2024, "month": 6, "places": ["tianjin"], "friends": ["噜妹", "噜噜"] },
+      { "id": "seed-2024-07-changbaishan", "year": 2024, "month": 7, "places": ["changbaishan"], "friends": ["噜妹", "噜噜"] },
+      { "id": "seed-2024-08-chifeng", "year": 2024, "month": 8, "places": ["chifeng"], "friends": ["噜妹", "噜噜"] },
+      { "id": "seed-2024-09-anji", "year": 2024, "month": 9, "places": ["anji"], "friends": ["噜妹", "噜噜"] },
+      { "id": "seed-2024-10-daocheng-yading", "year": 2024, "month": 10, "places": ["daocheng-yading"], "friends": ["噜妹", "噜噜"] },
+      { "id": "seed-2024-11-sanya", "year": 2024, "month": 11, "places": ["sanya"], "friends": ["噜妹", "噜噜"] },
+      { "id": "seed-2024-12-hemu", "year": 2024, "month": 12, "places": ["hemu"], "friends": ["噜妹", "噜噜"] },
+      { "id": "seed-2025-01-lijiang", "year": 2025, "month": 1, "places": ["lijiang"], "friends": ["噜妹", "噜噜"] },
+      { "id": "seed-2025-02-prague", "year": 2025, "month": 2, "places": ["prague"], "friends": ["噜妹", "噜噜"] },
+      { "id": "seed-2025-03-vienna", "year": 2025, "month": 3, "places": ["vienna"], "friends": ["噜妹", "噜噜"] },
+      { "id": "seed-2025-04-hangzhou", "year": 2025, "month": 4, "places": ["hangzhou"], "friends": ["噜妹", "噜噜"] },
+      { "id": "seed-2025-05-dali", "year": 2025, "month": 5, "places": ["dali"], "friends": ["噜妹", "噜噜"] },
+      { "id": "seed-2025-06-osaka", "year": 2025, "month": 6, "places": ["osaka"], "friends": ["噜妹", "噜噜"] },
+      { "id": "seed-2025-07-kyoto", "year": 2025, "month": 7, "places": ["kyoto"], "friends": ["噜妹", "噜噜"] },
+      { "id": "seed-2025-08-tokyo", "year": 2025, "month": 8, "places": ["tokyo"], "friends": ["噜妹", "噜噜"] },
+      { "id": "seed-2025-09-chenzhou", "year": 2025, "month": 9, "places": ["chenzhou"], "friends": ["噜妹", "噜噜"] }
+    ]
+  }
+]
