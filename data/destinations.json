@@ -1511,5 +1511,185 @@
     ],
     "region": "中国",
     "id": "chenzhou"
+  },
+  {
+    "name": "喀纳斯",
+    "coords": [
+      87.03,
+      48.72
+    ],
+    "items": [
+      {
+        "name": "喀纳斯湖舟",
+        "art": "wishes/banff.webp"
+      }
+    ],
+    "region": "中国",
+    "id": "kanas"
+  },
+  {
+    "name": "成都",
+    "coords": [
+      104.07,
+      30.67
+    ],
+    "items": [
+      {
+        "name": "成都盖碗茶",
+        "art": "wishes/ella.webp"
+      }
+    ],
+    "region": "中国",
+    "id": "chengdu"
+  },
+  {
+    "name": "乌布",
+    "coords": [
+      115.26,
+      -8.51
+    ],
+    "items": [
+      {
+        "name": "乌布绿梯田",
+        "art": "wishes/machu-picchu.webp"
+      }
+    ],
+    "region": "印度尼西亚",
+    "id": "ubud"
+  },
+  {
+    "name": "迪拜",
+    "coords": [
+      55.27,
+      25.2
+    ],
+    "items": [
+      {
+        "name": "迪拜沙漠热气球",
+        "art": "wishes/cappadocia.webp"
+      }
+    ],
+    "region": "阿联酋",
+    "id": "dubai"
+  },
+  {
+    "name": "阿斯旺",
+    "coords": [
+      32.9,
+      24.09
+    ],
+    "items": [
+      {
+        "name": "尼罗河风帆船",
+        "art": "wishes/bora-bora.webp"
+      }
+    ],
+    "region": "埃及",
+    "id": "aswan"
+  },
+  {
+    "name": "赫尔戈达",
+    "coords": [
+      33.81,
+      27.26
+    ],
+    "items": [
+      {
+        "name": "红海珊瑚小丑鱼",
+        "art": "wishes/reef.webp"
+      }
+    ],
+    "region": "埃及",
+    "id": "hurghada"
+  },
+  {
+    "name": "赛里木湖",
+    "coords": [
+      81.19,
+      44.6
+    ],
+    "items": [
+      {
+        "name": "赛里木湖蓝冰",
+        "art": "wishes/baikal.webp"
+      }
+    ],
+    "region": "中国",
+    "id": "sayram-lake"
+  },
+  {
+    "name": "深圳",
+    "coords": [
+      114.06,
+      22.54
+    ],
+    "items": [
+      {
+        "name": "深圳湾大桥",
+        "art": "wishes/san-francisco.webp"
+      }
+    ],
+    "region": "中国",
+    "id": "shenzhen"
+  },
+  {
+    "name": "厦门",
+    "coords": [
+      118.09,
+      24.48
+    ],
+    "items": [
+      {
+        "name": "鼓浪屿洋楼",
+        "art": "stickers/victorian-street.webp"
+      }
+    ],
+    "region": "中国",
+    "id": "xiamen"
+  },
+  {
+    "name": "香港",
+    "coords": [
+      114.17,
+      22.32
+    ],
+    "items": [
+      {
+        "name": "香港双层巴士",
+        "art": "wishes/london.webp"
+      }
+    ],
+    "region": "中国",
+    "id": "hong-kong"
+  },
+  {
+    "name": "黄山",
+    "coords": [
+      118.17,
+      30.13
+    ],
+    "items": [
+      {
+        "name": "黄山奇峰",
+        "art": "wishes/zermatt.webp"
+      }
+    ],
+    "region": "中国",
+    "id": "huangshan"
+  },
+  {
+    "name": "上海",
+    "coords": [
+      121.47,
+      31.23
+    ],
+    "items": [
+      {
+        "name": "外滩江畔码头",
+        "art": "stickers/pier.webp"
+      }
+    ],
+    "region": "中国",
+    "id": "shanghai"
   }
 ]
